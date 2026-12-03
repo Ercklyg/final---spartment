@@ -7,6 +7,12 @@ const originalDate = '2026-11-18T16:07:00Z';
 const result = (overrides = {}) => ({ items, updatedAt: originalDate, fallback: false, reason: null, source: 'ai', cached: false, refreshRecommended: false, ...overrides });
 const respond = (route, body) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) });
 
+// These fixtures expose November as the latest report month. Keep request-count
+// checks stable when the real calendar moves past that month.
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-27T04:00:00Z'));
+});
+
 test('quota fallback survives reload and manual retry preserves cards until recovery', async ({ page }, testInfo) => {
   await mockAdminApi(page, { startAuthenticated: true });
   let saved = result();

@@ -199,6 +199,23 @@ local and are excluded from Git.
 
 ## Production monitoring
 
+### AI recommendation failures
+
+`POST /api/analytics/recommendations` adds a safe `failureCode` when generation
+fails. The panel distinguishes credentials, configuration, quota, timeout,
+reporting-record and storage errors. Render logs each attempted model with the
+HTTP status, provider code/reason and a safe summary; raw provider messages,
+prompts and API keys are never logged. Model-specific request errors can use the
+fallback model; invalid credentials and exhausted quota stop immediately.
+
+Saved recommendations and their original generation dates survive failures.
+Detailed provider classifications apply to the generation attempt; later reads
+use the existing durable quota/unavailable status. After correcting configuration,
+click **Try again** to force a new attempt. Reloading does not consume another
+Gemini request. No new database migration or environment variable is required.
+
+### Request monitoring
+
 Render checks `GET /health` using `healthCheckPath` in the repository's
 `render.yaml`. The response contains only service status and process uptime; it
 does not query Supabase or expose configuration, so frequent platform checks stay

@@ -4,6 +4,7 @@ import { recommendations } from './aiRecommendations.js';
 import { generateContent } from '../models/gemini.js';
 import { ACTIONS } from './recommendationFacts.js';
 import { analytics } from './appService.js';
+import { logAiError } from './aiProviderErrors.js';
 import { getRecommendationPreview, saveRecommendationPreview, clearRecommendationPreviews, formatInsightDate, recommendationFallbackMessage } from '../../Frontend/src/lib/aiRecommendations.js';
 
 const snapshot = { cutoff: '2026-01-31', occupancy: 70, collected: 100, selected: [{paid:100}], outstanding: 0, rows: [], late: [] };
@@ -38,6 +39,63 @@ function request(user = 'admin', records = new Map()) {
   };
   return { role: 'admin', user: { id: user }, body: { month: '2026-01' }, db, stats, records };
 }
+
+test('invalid deployed credentials stop retries, retain saved cards, and recover after correction', async t => {
+  enableTestAi(t);
+  const provider = t.mock.method(globalThis, 'fetch', async () => success());
+  const req = request('credential-recovery');
+  const first = await recommendations(req);
+  provider.mock.mockImplementation(async () => new Response(JSON.stringify({ error: {
+    status: 'INVALID_ARGUMENT', message: 'API key not valid. Please pass a valid API key.',
+    details: [{ '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason: 'API_KEY_INVALID' }],
+  } }), { status: 400 }));
+  const failed = await recommendations({ ...req, body: { ...req.body, force: true } });
+  assert.equal(failed.failureCode, 'ai_credentials');
+  assert.deepEqual(failed.items, first.items);
+  assert.equal(failed.updatedAt, first.updatedAt);
+  assert.equal(provider.mock.callCount(), 2);
+  assert.match(recommendationFallbackMessage({ ...failed, hasItems: true }), /Check GEMINI_API_KEY in Render/);
+  provider.mock.mockImplementation(async () => success());
+  const recovered = await recommendations({ ...req, body: { ...req.body, force: true } });
+  assert.equal(recovered.fallback, false);
+  assert.equal(recovered.failureCode, undefined);
+  assert.equal(provider.mock.callCount(), 3);
+});
+
+test('model-specific 400 errors reach the fallback but generic invalid requests do not', async t => {
+  enableTestAi(t);
+  const urls = [];
+  const provider = t.mock.method(globalThis, 'fetch', async url => {
+    urls.push(url);
+    return urls.length === 1 ? new Response(JSON.stringify({ error: { status: 'INVALID_ARGUMENT', message: 'responseMimeType is not supported for this model.' } }), { status: 400 }) : success();
+  });
+  const result = await recommendations(request('model-fallback'));
+  assert.equal(result.fallback, false);
+  assert.equal(urls.length, 2);
+  assert.notEqual(urls[0], urls[1]);
+  provider.mock.mockImplementation(async () => new Response(JSON.stringify({ error: { status: 'INVALID_ARGUMENT', message: 'Invalid request.' } }), { status: 400 }));
+  assert.equal((await recommendations(request('invalid-request'))).failureCode, 'ai_configuration');
+  assert.equal(provider.mock.callCount(), 3);
+});
+
+test('diagnostic logs omit provider prose, prompts, credentials and invalid model values', t => {
+  const logger = t.mock.method(console, 'warn', () => {});
+  logAiError({ status: 400, code: 'INVALID_ARGUMENT', providerReason: 'API_KEY_INVALID', message: 'API key secret-key invalid. Tenant Alice owes 1000; prompt contents.' }, 'secret-key');
+  const output = JSON.stringify(logger.mock.calls[0].arguments);
+  assert.match(output, /API_KEY_INVALID/);
+  assert.match(output, /ai_credentials/);
+  for (const sensitive of ['secret-key', 'Alice', '1000', 'prompt contents']) assert.ok(!output.includes(sensitive));
+});
+
+test('database failures have a distinct code and do not claim no saved cards exist', async t => {
+  enableTestAi(t);
+  const req = request('storage-failure');
+  req.db.from = () => { throw new Error('Database unavailable'); };
+  await assert.rejects(recommendations(req), error => error.code === 'ai_storage');
+  const message = recommendationFallbackMessage({ failureCode: 'ai_storage', hasItems: false });
+  assert.match(message, /could not be loaded or updated/);
+  assert.ok(!message.includes('No previous'));
+});
 
 test('saved installment advice is rebuilt from current balances and removed when paid',async t=>{
   enableTestAi(t);

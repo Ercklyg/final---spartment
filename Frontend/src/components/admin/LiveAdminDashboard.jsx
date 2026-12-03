@@ -42,12 +42,12 @@ export default function LiveAdminDashboard({ onNavigate }) {
       if (!force && !result.fallback && result.refreshRecommended && !controller.signal.aborted) {
         show(await load(true), false);
       }
-    } catch {
+    } catch (error) {
       if (controller.signal.aborted) return;
       setAi(prev => {
         const saved = prev.month === month ? prev : getRecommendationPreview(month) || {};
         return { ...saved, month, loading: false, stale: true, fallback: true, reason: 'unavailable',
-          source: saved.items?.length ? 'cache' : 'none', refreshRecommended: false, error: '' };
+          source: saved.items?.length ? 'cache' : 'none', refreshRecommended: false, failureCode: error.code || 'ai_unavailable', error: '' };
       });
     }
   }, [month]);
@@ -69,7 +69,7 @@ export default function LiveAdminDashboard({ onNavigate }) {
           <AdminMetrics compact={compact} snapshot={data.snapshot} onNavigate={onNavigate} />
           <AdminAttention compact={compact} snapshot={data.snapshot} onNavigate={onNavigate} />
           <AdminNotifications compact={compact} key={data.loadedAt} />
-          <SmartRecommendations compact={compact} onNavigate={onNavigate} reportMonth={month} aiItems={shownAi.items} aiLoading={shownAi.loading} aiError={shownAi.error} aiUpdatedAt={shownAi.updatedAt} aiFiguresCheckedAt={shownAi.figuresCheckedAt} aiFiguresAsOf={shownAi.figuresAsOf} aiCached={shownAi.cached} aiSource={shownAi.source} aiFallback={shownAi.fallback} aiReason={shownAi.reason} onRefreshAi={() => fetchAi(true)} />
+          <SmartRecommendations compact={compact} onNavigate={onNavigate} reportMonth={month} aiItems={shownAi.items} aiLoading={shownAi.loading} aiError={shownAi.error} aiUpdatedAt={shownAi.updatedAt} aiFiguresCheckedAt={shownAi.figuresCheckedAt} aiFiguresAsOf={shownAi.figuresAsOf} aiCached={shownAi.cached} aiSource={shownAi.source} aiFallback={shownAi.fallback} aiReason={shownAi.reason} aiFailureCode={shownAi.failureCode} onRefreshAi={() => fetchAi(true)} />
           <div className={(compact ? "hidden " : "") + "flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-[11px] text-slate-500 shadow-sm sm:text-xs"}>
             <p>Dashboard updated {new Date(data.loadedAt).toLocaleString('en-PH')}</p>
             <button disabled={loading} onClick={reload} className="rounded-lg border border-slate-200 px-3 py-1.5 font-semibold text-blue-600 hover:bg-blue-50 disabled:opacity-50">{loading ? "Refreshing..." : "Refresh dashboard"}</button>

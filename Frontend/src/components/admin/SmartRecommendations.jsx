@@ -55,7 +55,7 @@ function RecommendationCards({ items, onReview, initialExpanded = null, dialogLa
   })}</div>;
 }
 
-function DetailedRecommendations({ dialogLayout = false, initialExpanded = null, onNavigate, aiItems: receivedItems = [], aiLoading = false, aiError = "", aiUpdatedAt = null, aiFiguresCheckedAt = null, aiFiguresAsOf = null, reportMonth, aiCached = false, aiSource = "ai", aiFallback = false, aiReason = null, onRefreshAi }) {
+function DetailedRecommendations({ dialogLayout = false, initialExpanded = null, onNavigate, aiItems: receivedItems = [], aiLoading = false, aiError = "", aiUpdatedAt = null, aiFiguresCheckedAt = null, aiFiguresAsOf = null, reportMonth, aiCached = false, aiSource = "ai", aiFallback = false, aiReason = null, aiFailureCode = null, onRefreshAi }) {
   const [review, setReview] = useState(null);
   const aiItems = receivedItems.filter(hasRecommendationEvidence);
   const fallback = aiFallback || Boolean(aiError);
@@ -70,7 +70,7 @@ function DetailedRecommendations({ dialogLayout = false, initialExpanded = null,
     </div>
     {!fallback && generatedAt && <p className="insights-dialog-meta mt-3 text-xs leading-5 text-slate-500">{saved ? 'Saved insights · ' : ''}Actions generated {generatedAt}</p>}
     {aiItems.length > 0 && figuresCheckedAt && <p className="insights-dialog-meta mt-1 text-xs leading-5 text-slate-500">Figures checked {figuresCheckedAt}{aiFiguresAsOf ? ` · Financial records through ${aiFiguresAsOf}` : ''}</p>}
-    {fallback && <p role="status" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">{recommendationFallbackMessage({ reason: aiReason || aiError, updatedAt: aiUpdatedAt, hasItems: aiItems.length > 0 })}</p>}
+    {fallback && <p role="status" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">{recommendationFallbackMessage({ reason: aiReason || aiError, failureCode: aiFailureCode, updatedAt: aiUpdatedAt, hasItems: aiItems.length > 0 })}</p>}
     {aiLoading && aiItems.length > 0 && <p role="status" className="mt-2 text-xs text-slate-500">Refreshing insights. Showing saved recommendations.</p>}
     {aiLoading && aiItems.length === 0 && <div className="mt-4 space-y-2" aria-label="Loading AI insights">{[0, 1].map(i => <div key={i} className="h-[76px] animate-pulse rounded-xl bg-slate-100" />)}</div>}
     {aiItems.length > 0 && <RecommendationCards key={JSON.stringify([reportMonth,aiItems.map(item=>item.factId || item.title)])} items={aiItems} dialogLayout={dialogLayout} initialExpanded={initialExpanded} onReview={item => reportMonth && item.factId ? setReview(item) : onNavigate?.(item.page)}/>}

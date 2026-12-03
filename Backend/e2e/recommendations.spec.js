@@ -7,6 +7,32 @@ const insight = title => ({
   updatedAt: new Date().toISOString(), source: 'ai', cached: false, stale: false,
 });
 
+test('credential errors are actionable and Try again clears them on success', async ({ page }) => {
+  await mockAdminApi(page, { startAuthenticated: true });
+  await page.route('**/api/analytics/recommendations', route => route.fulfill({ json: route.request().postDataJSON().force
+    ? insight('Recovered insight')
+    : { items: [], fallback: true, reason: 'unavailable', failureCode: 'ai_credentials' } }));
+  await page.goto('/');
+  const panel = await openDashboardInsights(page);
+  await expect(panel.getByRole('status')).toContainText('Check GEMINI_API_KEY in Render and redeploy.');
+  await panel.getByRole('button', { name: 'Try again', exact: true }).click();
+  await expect(panel.getByText('Recovered insight', { exact: true })).toBeVisible();
+  await expect(panel.getByRole('status')).toHaveCount(0);
+});
+
+test('storage request errors retain saved cards and identify the database failure', async ({ page }) => {
+  await mockAdminApi(page, { startAuthenticated: true });
+  await page.route('**/api/analytics/recommendations', route => route.request().postDataJSON().force
+    ? route.fulfill({ status: 503, json: { error: 'Unable to complete the request.', code: 'ai_storage' } })
+    : route.fulfill({ json: insight('Saved recommendation') }));
+  await page.goto('/');
+  const panel = await openDashboardInsights(page);
+  await expect(panel.getByText('Saved recommendation', { exact: true })).toBeVisible();
+  await panel.getByRole('button', { name: 'Refresh insights', exact: true }).click();
+  await expect(panel.getByRole('status')).toContainText('Saved insights could not be loaded or updated.');
+  await expect(panel.getByText('Saved recommendation', { exact: true })).toBeVisible();
+});
+
 test('saved recommendations remain visible during a manual refresh and after a refresh error', async ({ page }) => {
   await mockAdminApi(page, { startAuthenticated: true });
   let release, fail = false;

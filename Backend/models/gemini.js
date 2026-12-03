@@ -21,6 +21,7 @@ async function requestOnce({ apiKey, model, prompt }) {
       const error = new Error(data?.error?.message || 'AI request failed.');
       error.status = response.status;
       error.code = data?.error?.status;
+      error.providerReason = data?.error?.details?.find(detail => detail['@type'] === 'type.googleapis.com/google.rpc.ErrorInfo')?.reason;
       throw error;
     }
     return data?.candidates?.[0]?.content?.parts?.map(part => part.text || '').join('') || '';

@@ -20,8 +20,20 @@ export function formatInsightDate(value) {
   return `${day} at ${time} (Philippine time)`;
 }
 
-export function recommendationFallbackMessage({ reason, updatedAt, hasItems }) {
-  const lead = reason === 'quota' ? 'AI usage limit reached.' : 'AI insights are temporarily unavailable.';
+export function recommendationFallbackMessage({ reason, failureCode, updatedAt, hasItems }) {
+  const messages = {
+    ai_credentials: 'Gemini rejected the backend API key or its permissions. Check GEMINI_API_KEY in Render and redeploy.',
+    ai_configuration: 'AI generation is not configured correctly. Check the backend AI settings and Render logs.',
+    ai_quota: 'AI usage limit reached.',
+    ai_timeout: 'AI generation timed out. Please try again.',
+    ai_storage: 'Saved insights could not be loaded or updated. Check the backend database connection and Render logs.',
+    ai_records: 'Current reporting records could not be checked. Please try again.',
+    network: 'Unable to reach the insights service. Check your connection and try again.',
+    timeout: 'The insights request timed out. Please try again.',
+  };
+  const lead = messages[failureCode] || (reason === 'quota' ? 'AI usage limit reached.' : 'AI insights are temporarily unavailable.');
+  if (!hasItems && failureCode === 'ai_storage') return lead;
+  if (!hasItems && failureCode === 'ai_records') return `${lead} Recommendations will appear once their supporting records can be verified.`;
   if (!hasItems) return `${lead} No previous AI recommendations are saved for this report yet.`;
   const generatedAt = formatInsightDate(updatedAt);
   return generatedAt
