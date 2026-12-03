@@ -22,6 +22,9 @@ export function formatInsightDate(value) {
 
 export function recommendationFallbackMessage({ reason, failureCode, updatedAt, hasItems }) {
   const messages = {
+    ai_location: 'Gemini rejected the backend server location or project tier. Review Google AI project eligibility and the backend hosting region.',
+    ai_billing: 'Gemini requires a billing or tier change on the Google AI project. Review its billing status in Google AI Studio.',
+    ai_precondition: 'Gemini project or account requirements are not satisfied. Review project eligibility and billing status in Google AI Studio.',
     ai_credentials: 'Gemini rejected the backend API key or its permissions. Check GEMINI_API_KEY in Render and redeploy.',
     ai_configuration: 'AI generation is not configured correctly. Check the backend AI settings and Render logs.',
     ai_quota: 'AI usage limit reached.',

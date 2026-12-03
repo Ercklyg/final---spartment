@@ -207,6 +207,8 @@ reporting-record and storage errors. Render logs each attempted model with the
 HTTP status, provider code/reason and a safe summary; raw provider messages,
 prompts and API keys are never logged. Model-specific request errors can use the
 fallback model; invalid credentials and exhausted quota stop immediately.
+`FAILED_PRECONDITION` stops immediately too, with separate location, billing or
+account-eligibility messages. Changing models cannot resolve a project prerequisite.
 
 Saved recommendations and their original generation dates survive failures.
 Detailed provider classifications apply to the generation attempt; later reads

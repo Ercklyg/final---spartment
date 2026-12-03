@@ -3,12 +3,17 @@
 export function classifyAiError(error) {
   const message = String(error?.message || '');
   const providerReason = String(error?.providerReason || '');
+  if (error?.code === 'FAILED_PRECONDITION') {
+    if (/location|region|country/i.test(message)) return { failureCode: 'ai_location', message: 'Gemini does not allow generation from this server location or project tier.', retryModel: false };
+    if (/billing|free tier|prepay|credit/i.test(message)) return { failureCode: 'ai_billing', message: 'Gemini requires a project billing or tier eligibility change.', retryModel: false };
+    return { failureCode: 'ai_precondition', message: 'Gemini project or account prerequisites are not satisfied.', retryModel: false };
+  }
   if ([401, 403].includes(error?.status) || /API_KEY|CREDENTIAL|ACCESS_DENIED/.test(providerReason) || /api key|credential|permission denied|reported as leaked/i.test(message)) {
     return { failureCode: 'ai_credentials', message: /expired/i.test(message) ? 'The Gemini API key has expired.' : 'Gemini rejected the API key or its access permissions.', retryModel: false };
   }
   if (error?.status === 429 || error?.code === 'RESOURCE_EXHAUSTED') return { failureCode: 'ai_quota', message: 'Gemini generation quota is exhausted.', retryModel: false };
   if (error?.status === 402) return { failureCode: 'ai_configuration', message: 'Gemini requires a billing configuration change.', retryModel: false };
-  if (error?.status === 404 || (error?.status === 400 && /model|generationconfig|responsemimetype|temperature|maxoutputtokens|not supported|unsupported/i.test(message))) {
+  if (error?.status === 404 || (error?.status === 400 && /model|generationconfig|responsemimetype|temperature|maxoutputtokens/i.test(message))) {
     return { failureCode: 'ai_configuration', message: 'Gemini rejected the model or generation parameters.', retryModel: true };
   }
   if (error?.status === 400) return { failureCode: 'ai_configuration', message: 'Gemini rejected the generation request.', retryModel: false };

@@ -87,6 +87,25 @@ test('diagnostic logs omit provider prose, prompts, credentials and invalid mode
   for (const sensitive of ['secret-key', 'Alice', '1000', 'prompt contents']) assert.ok(!output.includes(sensitive));
 });
 
+test('provider preconditions distinguish location, billing and account eligibility without fallback retries', async t => {
+  enableTestAi(t);
+  const cases = [
+    ['User location is not supported for the API use.', 'ai_location'],
+    ['Gemini API free tier is not available. Please enable billing.', 'ai_billing'],
+    ['Account prerequisite is not met.', 'ai_precondition'],
+  ];
+  const provider = t.mock.method(globalThis, 'fetch', async () => success());
+  for (const [message, failureCode] of cases) {
+    provider.mock.mockImplementation(async () => new Response(JSON.stringify({ error: { status: 'FAILED_PRECONDITION', message } }), { status: 400 }));
+    const before = provider.mock.callCount();
+    const result = await recommendations(request(failureCode));
+    assert.equal(result.failureCode, failureCode);
+    assert.equal(provider.mock.callCount(), before + 1);
+    assert.equal(result.fallback, true);
+    assert.match(recommendationFallbackMessage({ ...result, hasItems: false }), /Gemini/);
+  }
+});
+
 test('database failures have a distinct code and do not claim no saved cards exist', async t => {
   enableTestAi(t);
   const req = request('storage-failure');
