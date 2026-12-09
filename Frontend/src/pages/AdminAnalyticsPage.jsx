@@ -1,5 +1,7 @@
 import { createPortal } from 'react-dom';
 import DashboardDialog from '../components/admin/DashboardDialog.jsx';
+import CollectionRangeDialog from '../components/admin/CollectionRangeDialog.jsx';
+import ForecastCoverageDialog from '../components/admin/ForecastCoverageDialog.jsx';
 import useCompactDashboard from '../components/admin/useCompactDashboard.js';
 import PageSkeleton from "../components/PageSkeleton.jsx";
 import ReportMonthPicker from "../components/ReportMonthPicker.jsx";
@@ -81,7 +83,7 @@ function DetailedForecastValidation({ validation }) {
           <ComparisonBar label="Estimated" amount={row.forecast} maximum={maximum}/>
           <ComparisonBar label="Actually collected" amount={row.actual} maximum={maximum} tone="actual"/>
           <p className="forecast-difference">{estimateDifference(row)}</p>
-          <details className="forecast-sources"><summary>Source months</summary><p>{row.sourceMonths.map(periodLabel).join(', ')}</p></details>
+          <details className="forecast-sources"><summary>Source months</summary><p>{row.sourceMonths.map(periodLabel).join(', ')}</p>{validation.inputSnapshots?.[row.month] && <><p>{validation.inputSnapshots[row.month].sources.map(point => `${periodLabel(point.label)}: ${money(point.value)}`).join('; ')}</p><p>Inputs before {validation.inputSnapshots[row.month].issuedBefore}; actuals through {validation.inputSnapshots[row.month].actualThrough}.</p></>}</details>
         </article></li>)}</ol>
         <TablePagination count={rows.length} page={currentPage} pageCount={pageCount} onPageChange={setPage} label="Forecast comparison pages"/>
       </>}
@@ -201,7 +203,7 @@ function CollectionsForecast({ data, month, compact = false }) {
           <p className={"analytics-forecast-number" + (forecast === null ? " analytics-forecast-number--muted" : "")} aria-live="polite">{forecast === null ? "Not enough history" : money(forecast)}</p>
           <p className="analytics-muted">{forecastLabel}</p>
         </div>
-        {!compact && <p className="analytics-footnote">Based on payments applied to the previous three completed bill months. Payments count toward the bill month, even if received later.</p>}
+        {!compact && <p className="analytics-footnote">Based on payments applied to the previous three completed bill months. Only receipts recorded before the target month began are included. Later corrections are reversed for those inputs.</p>}
         <div className="analytics-forecast-months forecast-exact-months" aria-label="Monthly collections used in the forecast">
           {forecastMonths.map(point => <div className="analytics-forecast-month" key={point.label}>
             <span>{periodLabel(point.label)}</span>
@@ -209,10 +211,10 @@ function CollectionsForecast({ data, month, compact = false }) {
             <strong>{money(point.value)}</strong>
           </div>)}
         </div>
-        {compact ? <button type="button" className="analytics-detail-button" onClick={() => setDetailsOpen(true)}>How this is calculated</button> : <> <details className="analytics-disclosure forecast-calculation"><summary>How this is calculated</summary><p className="analytics-footnote">{forecast === null ? 'At least one recorded payment is needed in each of the three completed months shown. Missing records are not treated as zero.' : '(' + forecastMonths.map(point => money(point.value)).join(' + ') + ') ÷ 3 = ' + money(forecast)}</p></details>
+        {compact ? <button type="button" className="analytics-detail-button" onClick={() => setDetailsOpen(true)}>How this is calculated</button> : <> <details className="analytics-disclosure forecast-calculation"><summary>How this is calculated</summary><p className="analytics-footnote">{forecast === null ? 'Each source month needs recorded payments or a confirmed zero known before the target month began. Missing records are not treated as zero.' : '(' + forecastMonths.map(point => money(point.value)).join(' + ') + ') ÷ 3 = ' + money(forecast)}</p></details>
         <p className="analytics-footnote">This estimate may differ from actual collections.</p> </>}
       </section>
-    {detailsOpen && <DashboardDialog title="Collection forecast details" onClose={() => setDetailsOpen(false)}><div className="space-y-4 text-sm leading-6 text-slate-600"><p>Based on payments applied to the previous three completed bill months. Payments count toward the bill month, even if received later.</p><p>{forecast === null ? "At least one recorded payment is needed in each of the three completed months shown. Missing records are not treated as zero." : "(" + forecastMonths.map(point => money(point.value)).join(" + ") + ") \u00f7 3 = " + money(forecast)}</p><ul>{forecastMonths.map(point => <li key={point.label}>{periodLabel(point.label)}: {money(point.value)}</li>)}</ul><p>This estimate may differ from actual collections.</p></div></DashboardDialog>}
+    {detailsOpen && <DashboardDialog title="Collection forecast details" onClose={() => setDetailsOpen(false)}><div className="space-y-4 text-sm leading-6 text-slate-600"><p>Based on payments applied to the previous three completed bill months. Only receipts recorded before the target month began are included. Later corrections are reversed for those inputs.</p><p>{forecast === null ? "Each source month needs recorded payments or a confirmed zero known before the target month began. Missing records are not treated as zero." : "(" + forecastMonths.map(point => money(point.value)).join(" + ") + ") \u00f7 3 = " + money(forecast)}</p><ul>{forecastMonths.map(point => <li key={point.label}>{periodLabel(point.label)}: {money(point.value)}</li>)}</ul><p>This estimate may differ from actual collections.</p></div></DashboardDialog>}
   </>;
 }
 
@@ -278,6 +280,8 @@ export default function AdminAnalyticsPage({ onNavigate, onLogout }) {
   const [period, setPeriod] = useSessionState("admin-analytics-period","Monthly");
   const [exporting,setExporting]=useState(false);
   const [confirmExport,setConfirmExport]=useState(false);
+  const [rangeOpen, setRangeOpen] = useState(false);
+  const [coverageOpen, setCoverageOpen] = useState(false);
   const loader = useCallback(client => loadAdminAnalytics(client, requestedMonth, period), [requestedMonth, period]);
   const { data, error, loading, reload } = useRemoteData(loader,{keepPrevious:true});
   const month = data?.reportMonth || requestedMonth;
@@ -316,6 +320,7 @@ export default function AdminAnalyticsPage({ onNavigate, onLogout }) {
           <div className="analytics-toolbar-right">
             <div className="analytics-controls">
               <ReportMonthPicker label="Report ending month" months={data?.availableMonths || []} value={month} onChange={setMonth}/>
+              <details className="relative"><summary className="cursor-pointer rounded-lg border bg-white px-3 py-2 text-sm">More report options</summary><div className="absolute right-0 z-30 mt-2 w-56 rounded-xl border bg-white p-2 shadow-lg"><button type="button" onClick={() => setRangeOpen(true)} className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-blue-50">Date-range collections</button><button type="button" onClick={() => setCoverageOpen(true)} className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-blue-50">Confirm zero month</button></div></details>
               <button type="button" className="analytics-refresh" disabled={loading} onClick={reload}>Refresh</button>
               <button type="button" disabled={!data?.availableMonths?.length||loading||exporting} className="analytics-export disabled:opacity-50" onClick={() => setConfirmExport(true)}><Download size={16} />{exporting?'Preparing PDF...':'Export PDF'}</button>
             </div>
@@ -325,6 +330,8 @@ export default function AdminAnalyticsPage({ onNavigate, onLogout }) {
         {loading&&!data ? <PageSkeleton variant={compact ? "table" : "analytics"} label="Loading analytics..."/> : error&&!data ? <p role="alert" title={error} className="text-rose-700">{compact ? "Unable to load analytics." : error} <button onClick={reload} className="underline">Retry</button></p> : <>{!compact && <div className="analytics-live-status" aria-live="polite">{loading&&<p role="status" className="mb-3 text-sm text-blue-700">Updating analytics while keeping the current report visible…</p>}{error&&<p role="alert" className="mb-3 text-sm text-rose-700">{error} <button onClick={reload} className="underline">Retry</button></p>}{exporting&&<p role="status" className="mb-3 text-sm text-blue-700">Preparing your PDF download…</p>}</div>}<AnalyticsReport compact={compact} data={data} month={month} period={period} onNavigate={onNavigate} /></>}
       </div>
     </div>
+    {rangeOpen && <CollectionRangeDialog onClose={() => setRangeOpen(false)} />}
+    {coverageOpen && <ForecastCoverageDialog onClose={() => setCoverageOpen(false)} onSaved={() => { setCoverageOpen(false); reload(); }} />}
     {confirmExport && <div onMouseDown={event=>closeFromBackdrop(event,()=>setConfirmExport(false),exporting)} className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/45 p-4">
       <section role="alertdialog" aria-modal="true" aria-labelledby="confirm-pdf-title" aria-describedby="confirm-pdf-description" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
         <h2 id="confirm-pdf-title" className="text-lg font-bold text-slate-900">Download analytics PDF?</h2>

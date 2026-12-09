@@ -6,7 +6,7 @@ import { closeFromBackdrop } from '../../lib/dialog.js';
 
 const PaymentReceiptDialog = lazy(() => import('../tenant/PaymentReceiptDialog.jsx'));
 
-export default function BillPaymentsDialog({ bill, onClose, onCorrection }) {
+export default function BillPaymentsDialog({ bill, onClose, onCorrection, onAdjustment }) {
   const dialog = useRef(null);
   const [receiptId, setReceiptId] = useState(null);
   useEffect(() => {
@@ -18,6 +18,7 @@ export default function BillPaymentsDialog({ bill, onClose, onCorrection }) {
     <dialog ref={dialog} onMouseDown={event=>closeFromBackdrop(event,onClose)} onCancel={onClose} aria-labelledby="bill-payments-heading" className="m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl backdrop:bg-slate-950/40 sm:p-6">
       <div className="flex items-center justify-between gap-3"><h2 id="bill-payments-heading" className="text-xl font-bold">Payments and receipts</h2><button type="button" onClick={onClose} aria-label="Close payments" className="rounded-lg p-2 hover:bg-slate-100"><X size={20} /></button></div>
       <p className="mt-2 text-sm capitalize text-slate-500">{bill.bill_type} · {bill.billing_period.slice(0, 7)} · Due {formatTenantDate(bill.due_date)}</p>
+      {onAdjustment && <button type="button" onClick={() => { onClose(); onAdjustment(bill); }} className="mt-3 min-h-11 rounded-xl border border-blue-200 px-4 py-2 text-sm font-medium text-blue-700">Adjust bill / history</button>}
       <p className="mt-3 text-sm font-medium text-slate-700">{bill.leases?.profiles?.full_name || "Unknown tenant"}<span className="mt-1 block font-normal text-slate-500">{bill.leases?.rooms?.buildings?.name || "Building"} / Room {bill.leases?.rooms?.room_number || "Unassigned"}</span></p>
       <dl className="mt-5 grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm min-[420px]:grid-cols-3"><div><dt className="text-xs text-slate-500">Total billed</dt><dd className="mt-1 break-words font-bold tabular-nums">{money(bill.total)}</dd></div><div><dt className="text-xs text-slate-500">Paid</dt><dd className="mt-1 break-words font-bold text-emerald-700 tabular-nums">{money(bill.paid)}</dd></div><div><dt className="text-xs text-slate-500">Remaining balance</dt><dd className="mt-1 break-words font-bold tabular-nums">{money(bill.balance)}</dd></div></dl>
       {bill.bill_type === "utility" && <dl aria-label="Utility breakdown" className="mt-4 grid grid-cols-2 gap-4 rounded-xl border border-slate-200 p-4 text-sm"><div><dt className="text-xs text-slate-500">Electricity</dt><dd className="mt-1 font-semibold tabular-nums">{money(bill.electricity_amount)}</dd></div><div><dt className="text-xs text-slate-500">Water</dt><dd className="mt-1 font-semibold tabular-nums">{money(bill.water_amount)}</dd></div></dl>}

@@ -85,7 +85,7 @@ test('analytics shows retrospective SMA validation, matching benchmark, paginati
   await expect(report).toContainText('Aug 26: no actual payment records');
   await expect(report).toContainText('Sep 26: no payment records for Aug 26');
   await report.getByText('Method and limitations', { exact: true }).click();
-  await expect(report.getByText(/Retrospective results use currently recorded payments/)).toBeVisible();
+  await expect(report.getByText(/Retrospective actual totals use currently recorded payments/)).toBeVisible();
 
   analyticsData.forecastValidation = forecastValidation(history.slice(0, 3), '2026-04', '2026-04-18');
   await report.getByRole('button',{name:'Close backtesting report'}).click();
@@ -133,7 +133,7 @@ test('single-month comparisons explain below, above, exact and zero collections 
   await expect(calculation).toContainText("÷ 3");
 });
 
-test('paying an October bill in November updates October forecast history on return to analytics', async ({ page }) => {
+test('paying an October bill in November preserves the earlier November forecast on return to analytics', async ({ page }) => {
   const history = [7, 8, 9, 10].map((month, index) => ({
     bills: { billing_period: `2026-${String(month).padStart(2, '0')}-01` },
     payment_date: `2026-${String(month).padStart(2, '0')}-15`, amount: [150, 300, 600, 900][index],
@@ -164,8 +164,8 @@ test('paying an October bill in November updates October forecast history on ret
   await expect(payment).toBeHidden();
   expect(saved).toBe(true);
   await page.locator('button[aria-label="Analytics & Reports"]:visible').click();
-  await expect(forecast).toContainText('₱1,433.33');
-  await expect(forecast).toContainText('₱3,400.00');
+  await expect(forecast).toContainText('₱600.00');
+  await expect(forecast).toContainText('₱900.00');
   const details=await openForecastDetails(page);
-  await expect(details).toContainText('Payments count toward the bill month, even if received later.');
+  await expect(details).toContainText('Only receipts recorded before the target month began are included.');
 });

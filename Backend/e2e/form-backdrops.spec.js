@@ -18,6 +18,8 @@ test('room and tenant entry forms keep their contents after outside clicks and s
   await page.locator('button[aria-label="Tenants"]:visible').click();
   await page.getByRole('button',{name:'Add Tenant',exact:true}).click();
   const tenant=page.getByRole('dialog',{name:'Add tenant',exact:true});
+  const firstPassword=await tenant.getByLabel('Temporary password',{exact:true}).inputValue();
+  expect(firstPassword).toMatch(/^Sp!9[0-9a-f]{20}$/);
   await tenant.getByLabel('Full name',{exact:true}).fill('Unsaved Test Tenant');
   await tenant.getByLabel('Email / sign-in address').fill('unsaved@example.test');
   await page.mouse.click(2,2);
@@ -26,6 +28,9 @@ test('room and tenant entry forms keep their contents after outside clicks and s
   await expect(tenant.getByLabel('Email / sign-in address')).toHaveValue('unsaved@example.test');
   await tenant.getByRole('button',{name:'Close add tenant'}).click();
   await expect(tenant).toBeHidden();
+  await page.getByRole('button',{name:'Add Tenant',exact:true}).click();
+  expect(await tenant.getByLabel('Temporary password',{exact:true}).inputValue()).not.toBe(firstPassword);
+  await tenant.getByRole('button',{name:'Close add tenant'}).click();
   expect(api.calls.filter(call=>call.method==='POST'&&['/rooms','/tenants'].includes(call.path))).toHaveLength(0);
 });
 

@@ -47,7 +47,7 @@ export default function AdminRoomsPage({ onNavigate, onLogout }) {
     setSaving(id); setError("");
     setRooms(items=>items.map(room=>room[5]===id?[...room.slice(0,2),status,...room.slice(3)]:room));
     try {
-      const data = await api.patch("/rooms/"+id+"/status",{status:status.toLowerCase()});
+      const data = await api.patch("/rooms/"+id+"/status",{status:status.toLowerCase(),expected:previous[2].toLowerCase()});
       setRooms(items => items.map(room => room[5] === id ? toRow(data) : room));
     } catch { if(previous)setRooms(items=>items.map(room=>room[5]===id?previous:room));setError("Unable to save room status. The previous status was restored."); }
     finally { setSaving(null); }

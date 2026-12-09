@@ -28,7 +28,7 @@ test('collections forecast shows a consistent target history and insufficient-hi
   await page.getByRole('button',{name:'Refresh',exact:true}).click();
   await expect(forecast).toContainText('Not enough history');
   const details=await openForecastDetails(page);
-  await expect(details).toContainText('At least one recorded payment is needed in each of the three completed months');
+  await expect(details).toContainText('Each source month needs recorded payments or a confirmed zero known before the target month began.');
 });
 
 test('sign-in handles invalid credentials and opens the admin application',async({page})=>{

@@ -5,10 +5,10 @@ import { today } from "../../lib/billing.js";
 
 
 const inputClass = "mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm";
-const makePassword = () => "SpartmentPass@123";
+const makePassword = () => 'Sp!9' + crypto.randomUUID().replaceAll('-', '').slice(0, 20);
 
 export default function AddTenantModal({ onClose, onAdd, existingTenants = [], rooms = [] }) {
-  const availableRooms = rooms.filter(room => room.status === "available" && !existingTenants.some(tenant => tenant.roomId === room.id));
+  const availableRooms = rooms.filter(room => ['available', 'reserved'].includes(room.status) && !existingTenants.some(tenant => tenant.roomId === room.id));
   const [saving, setSaving] = useState(false);
   const dialog = useRef(null);
   const [form, setForm] = useState(() => ({

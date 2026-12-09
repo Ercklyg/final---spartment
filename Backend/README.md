@@ -1,5 +1,8 @@
 ﻿# Spartment backend
 
+The system revision changes, interfaces, verification limits and release sequence
+are documented in [SYSTEM_REVISIONS.md](SYSTEM_REVISIONS.md).
+
 Operational backup, restoration, deployment and incident procedures are in
 [OPERATIONS.md](OPERATIONS.md).
 

@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronLeft, ChevronRight, LoaderCircle, LockKeyhole, MoreHorizontal, Pencil, SearchX, Trash2 } from "lucide-react";
 
-const statuses = ["Available", "Occupied", "Reserved", "Maintenance"];
+const statuses = ["Available", "Reserved", "Maintenance"];
 const tones = { Available: "bg-emerald-50 text-emerald-700 ring-emerald-600/15", Occupied: "bg-blue-50 text-blue-700 ring-blue-600/15", Reserved: "bg-amber-50 text-amber-800 ring-amber-600/15", Maintenance: "bg-slate-100 text-slate-600 ring-slate-500/15" };
 const money = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", maximumFractionDigits: 2 });
 const compare = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true });

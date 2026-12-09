@@ -48,9 +48,9 @@ test('history loader queries exactly the three source months and sums all respon
     [{ billing_period: '2026-09-01', amount: 600 }, { billing_period: '2026-10-01', amount: 900 }], [],
   ];
   const db = { rpc: table => {
-    assert.equal(table, 'forecast_payments');
+    assert.equal(table, 'forecast_payment_history');
     const query = {
-      select(columns) { assert.equal(columns, 'id,amount,payment_date,billing_period'); return this; }, gte(field, value) { filters.push([field, '>=', value]); return this; },
+      select(columns) { assert.equal(columns, 'id,amount,payment_date,billing_period,recorded_at,revisions,is_coverage'); return this; }, gte(field, value) { filters.push([field, '>=', value]); return this; },
       lt(field, value) { filters.push([field, '<', value]); return this; }, lte(field, value) { assert.equal(field, 'payment_date'); assert.equal(value, '2026-11-03'); return this; }, order() { return this; },
       async range() { return { data: pages.shift() }; },
     };
@@ -62,7 +62,7 @@ test('history loader queries exactly the three source months and sums all respon
   assert.deepEqual(result.forecastMonths.map(point => point.value), [300, 600, 900]);
 });
 
-test('an October bill paid in November updates October history and the November forecast', () => {
+test('an October bill paid in November cannot change the already issued November forecast', () => {
   const payments = [
     { amount: 150, payment_date: '2026-07-10', bills: { billing_period: '2026-07-01' } },
     { amount: 300, payment_date: '2026-08-10', bills: { billing_period: '2026-08-01' } },
@@ -76,9 +76,9 @@ test('an October bill paid in November updates October history and the November 
     { amount: 99999, payment_date: '2026-11-19', bills: { billing_period: '2026-10-01' } },
   ], '2026-11', '2026-11-18');
   assert.equal(before.forecast, 600);
-  assert.equal(after.forecast, 633.33);
-  assert.deepEqual(after.forecastMonths.map(point => point.value), [300, 600, 1000]);
-  assert.equal(after.forecastMonths[2].paymentCount, 2);
+  assert.equal(after.forecast, 600);
+  assert.deepEqual(after.forecastMonths.map(point => point.value), [300, 600, 900]);
+  assert.equal(after.forecastMonths[2].paymentCount, 1);
 });
 
 test('PDF labels its forecast with the explicit target month from the API', () => {

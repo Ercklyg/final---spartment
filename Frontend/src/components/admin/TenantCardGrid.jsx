@@ -4,6 +4,7 @@ import { money } from "../../lib/billing.js";
 import { api } from "../../lib/api.js";
 import { leaseHistory, moveOut } from "../../lib/tenancy.js";
 import MoveOutDialog from "./MoveOutDialog.jsx";
+import LeaseRenewalDialog from './LeaseRenewalDialog.jsx';
 import { closeFromBackdrop } from "../../lib/dialog.js";
 
 const tone = {
@@ -28,7 +29,7 @@ function TenancyBadge({ status }) {
 const moveOutDate = tenant => tenant.move_out_date || tenant.leaseEnd || "Not recorded";
 const amountLabel = value => value == null ? "Unavailable" : money(value);
 
-function TenantDetails({ tenant, leases, leasesLoading, onClose, onMoveOut }) {
+function TenantDetails({ tenant, leases, leasesLoading, onClose, onMoveOut, onRenew }) {
   const dialog = useRef(null);
   useEffect(() => {
     const previous = document.activeElement;
@@ -52,6 +53,7 @@ function TenantDetails({ tenant, leases, leasesLoading, onClose, onMoveOut }) {
       {tenant.address && <div><dt className="text-slate-500">Previous address</dt><dd>{tenant.address}</dd></div>}
     </dl>
     <p className="mt-4 text-xs text-slate-500">{tenant.billing ? tenant.billing.billCount + " issued rent and utility bills. Overdue amounts are included in the outstanding balance." : "Billing information is unavailable. Refresh tenants to try again."}</p>
+    <button type="button" disabled={!activeLease} onClick={onRenew} className="mt-4 w-full rounded-xl border border-blue-200 py-2.5 text-sm font-semibold text-blue-700 disabled:opacity-50">Renew lease</button>
     <h3 className="mt-6 font-semibold">Lease history</h3>
     {leasesLoading ? <p className="mt-2 text-sm text-slate-500">Loading leases...</p>
       : !leases?.length ? <p className="mt-2 text-sm text-slate-500">No leases found.</p>
@@ -65,6 +67,7 @@ export default function TenantCardGrid({ addedTenants = [], onChanged, search = 
   const [leases, setLeases] = useState([]);
   const [leasesLoading, setLeasesLoading] = useState(false);
   const [moveOutOpen, setMoveOutOpen] = useState(false);
+  const [renewOpen, setRenewOpen] = useState(false);
   const selected = addedTenants.find(tenant => tenant.id === selectedId);
   const selectTenant = id => { setSelectedId(id); setLeases([]); setLeasesLoading(true); };
   useEffect(() => {
@@ -107,7 +110,8 @@ export default function TenantCardGrid({ addedTenants = [], onChanged, search = 
         </article>;
       })}
     </section>
-    {selected && !moveOutOpen && <TenantDetails key={selected.id} tenant={selected} leases={leases} leasesLoading={leasesLoading} onClose={() => setSelectedId(null)} onMoveOut={() => setMoveOutOpen(true)} onChanged={onChanged} />}
+    {selected && !moveOutOpen && !renewOpen && <TenantDetails key={selected.id} tenant={selected} leases={leases} leasesLoading={leasesLoading} onClose={() => setSelectedId(null)} onMoveOut={() => setMoveOutOpen(true)} onRenew={() => setRenewOpen(true)} onChanged={onChanged} />}
+    {selected && renewOpen && <LeaseRenewalDialog tenant={selected} lease={leases.find(lease => lease.status === 'active')} onClose={() => setRenewOpen(false)} onSaved={() => { setRenewOpen(false); setSelectedId(null); onChanged?.(); }} />}
     {selected && moveOutOpen && <MoveOutDialog tenant={selected} onClose={() => setMoveOutOpen(false)} onDone={submitMoveOut} />}
   </>;
 }

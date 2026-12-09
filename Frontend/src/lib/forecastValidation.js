@@ -1,12 +1,12 @@
 import { money } from './billing.js';
 
-export const validationMethod = 'Payments count toward the month of the bill being paid, even when received later. For each completed bill month, SMA averages payments applied to the preceding three bill months. The benchmark uses the total for the previous bill month. Both are tested on the same months; lower mean absolute error (MAE) is better.';
-export const validationLimits = 'Retrospective results use currently recorded payments grouped by bill month, including later payments and corrections. They are not saved predictions issued in the past. Missing-payment months are excluded, not assumed to be zero. These records have not been independently verified by this report.';
+export const validationMethod = 'Payments count toward the month of the bill being paid. Each historical estimate uses only receipts entered before the target month started, with later corrections reversed for its inputs. SMA averages the preceding three bill-month totals; the benchmark uses the previous bill month under the same cutoff. Actual totals include later receipts through the stated evaluation date. Both methods use identical targets; lower MAE is better.';
+export const validationLimits = 'Retrospective actual totals use currently recorded payments grouped by bill month, reconstructed through the evaluation cutoff. Inputs use their earlier issue-date cutoff. These are reconstructed estimates, not saved predictions issued in the past. Missing-payment months are excluded unless a zero month was explicitly confirmed before issue. Imported records entered after issue cannot establish historical knowledge. These records have not been independently verified by this report.';
 
 export function validationSummary(validation) {
   if (!validation) return 'Past comparisons are unavailable. Refresh the report to load the latest results.';
   const count = validation.testedMonths;
-  if (!count) return 'Not enough history to compare yet. We need four consecutive completed months with recorded payments: three to calculate an estimate and one to check what was actually collected.';
+  if (!count) return 'Not enough history to compare yet. We need three completed source months with verified history and one completed target month to check actual collections.';
   if (count === 1) return 'Only one month has been checked. More history is needed to judge performance.';
   return `Across ${count} months checked, estimates differed from actual collections by an average of ${money(validation.smaMae)}. These results describe only the months checked, not future accuracy.`;
 }

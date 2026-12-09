@@ -19,7 +19,7 @@ Deno.serve(async req => {
   try {
     const raw = await req.text(); if (raw.length > 8192) return reply(413, { error: 'Request too large' });
     const body = JSON.parse(raw);
-    const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}').spartment_production;
+    const serviceKey = Deno.env.get('SPARTMENT_SERVICE_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}').spartment_production;
     if (!serviceKey) throw new Error('Storage unavailable');
     const db = createClient(Deno.env.get('SUPABASE_URL')!, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
     // Retired retry jobs must never send old-mailbox notifications.
