@@ -8,7 +8,7 @@
     "node": ">=22.0.0"
   },
   "scripts": {
-    "test": "node --test --test-concurrency=2 models services middleware",
+    "test": "node --test --test-concurrency=2 \"models/*.test.js\" \"services/*.test.js\" \"middleware/*.test.js\"",
     "test:revisions": "node --test --test-concurrency=2 models/revisionForecast.test.js models/systemRevisions.test.js services/systemRevisions.test.js middleware/revisionAccess.test.js",
     "test:maintenance-attachments": "node --test models/maintenanceAttachments.test.js models/resolvedMaintenanceAttachments.test.js",
     "test:ai-recommendations": "node --test models/savedAiRecommendations.test.js services/recommendationFacts.test.js services/aiRecommendations.test.js",
