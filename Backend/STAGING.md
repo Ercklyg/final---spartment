@@ -1,6 +1,10 @@
 # Isolated revision testing
 
-Status: prepared locally; no staging resources or deployment have been verified.
+Status: the isolated Supabase database, Render backend and separate Vercel
+frontend are deployed and verified using synthetic records.
+Frontend: https://spartment-revisions-staging.vercel.app
+Backend: https://spartment-revisions-staging.onrender.com
+Supabase staging reference: qgtuqonibhnimrfibwdw.
 Production and warehouse projects must remain unchanged. Use Free resources only
 and retain staging for review until the user requests removal.
 
@@ -16,9 +20,11 @@ in the generated manifest. Do not apply the baseline to an existing application.
 Deploy create-tenant, recovery-state and email-change functions using new
 project-specific server credentials. Set matching recovery secrets on the backend
 and functions. Keep AI recommendations disabled until free quota is verified.
+Use the default hosted recovery email template on the Free plan. Custom template
+changes were rejected by Supabase's Free/default-mail-provider restriction.
 
 After verifying the Free plan, configure a private JSON context under `tmp/` with
-frontendUrl, backendUrl, projectRef, freePlanVerified=true and serviceRoleKey.
+frontendUrl, backendUrl, projectRef, freePlanVerified=true and serviceKey.
 Never commit this file or include it in evidence. Set STAGING_CONTEXT_FILE to its
 absolute path. Run `node scripts/seed-staging.mjs` from Backend only against the
 new project. It checks the public staging marker before provisioning synthetic
@@ -31,15 +37,25 @@ the financial tests create bills and are intentionally not repeatable against th
 same records. Browser artifacts go under outputs/system-revisions/staging.
 Treat traces as private because they can contain synthetic login details.
 
-The prepared live checks cover account isolation, browser login/navigation,
+The live checks cover account isolation, browser login/navigation,
 partial payments, retry protection, rejected overpayments, bill adjustments and
-collection reconciliation. Other online integration requirements remain pending
+collection reconciliation, reservations, renewals, private file ownership and
+resolution, and notification acknowledgement. All 12 desktop/mobile checks
+passed; two login/layout screenshot retests also passed. Ten unsigned network
+checks and the full inquiry-confirmation flow passed. Four operations were timed
+ten times each through the actual frontend/API/database, with no HTTP failures.
+Other integration requirements remain pending
 until tested and recorded. Newly seeded backdated payments do not establish
 historical knowledge at their original payment dates; never backdate audit times
 to make historical forecasts appear verified.
 
-Local preparation validation on December 10, 2026: all 235 backend tests passed,
-including the fresh baseline plus 29 subsequent migrations; frontend build passed
-with the existing bundle-size warning. These results are not cloud test results.
+Validation on December 10, 2026: all 236 backend tests passed,
+including the fresh baseline plus 30 subsequent migrations; frontend build passed
+with the existing bundle-size warning. Local and live evidence are recorded
+separately under outputs/system-revisions/evidence and staging.
+The initial real tenant setup failed because the announcement-history trigger
+ran an UPDATE without WHERE under hosted REST safe-update enforcement. Migration
+202612100001 fixes that operation by updating only changed counts, without
+disabling the protection. Actual tenant creation and subsequent workflows passed.
 Unavailable utility or identity documents remain pending; verbal confirmation is
 recorded separately in the revision evidence.

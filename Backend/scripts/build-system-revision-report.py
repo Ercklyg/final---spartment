@@ -100,9 +100,19 @@ def paragraph(doc,text,bold=False,size=None):
     if size:r.font.size=Pt(size)
     return p
 
-def build(report_name='SPARTMENT System Revision Test Results'):
+def build(report_name='SPARTMENT System Revision Test Results',staging=False):
     reqs=requirements()
-    backend=list(ET.parse(EVIDENCE/'backend.xml').getroot().iter('testcase'))
+    online=OUT/'staging'
+    if staging:
+        for filename in ['browser-live-initial.json','browser-live-extended.json','browser-live.json']:
+            result=load_json(online/filename)
+            assert result['stats']['unexpected']==0 and result['stats']['expected']>0,filename
+        assert load_json(online/'inquiry-flow.json')['result']=='Pass'
+        timing=load_json(online/'online-performance.json')
+        assert len(timing['measurements'])==4 and all(x['repetitions']==10 and x['failures']==0 for x in timing['measurements'])
+        old=CASES[14];CASES[14]=(old[0],old[1],'Live staging: guest inquiry left the room available; administrator reviewed/contacted, reserved, confirmed one tenant and one lease, then resolved the inquiry. Repeated account creation was refused. Synthetic data only.',old[3],'')
+        old=CASES[76];CASES[76]=(old[0],old[1],'Live staging: 10 HTTPS repetitions each for dashboard, analytics, billing workspace and CSV. All 40 responses succeeded. Raw samples, median, p95, maximum and conditions are recorded. Gemini, load testing and adviser-device measurements are excluded.',old[3],'')
+    backend=list(ET.parse(online/'backend.xml' if staging else EVIDENCE/'backend.xml').getroot().iter('testcase'))
     assert backend and not any(t.find('failure') is not None for t in backend),'Backend has failed cases'
     browser=load_json(EVIDENCE/'browser-summary.json')
     assert browser['stats']['unexpected']==0,'Browser has unexpected failures'
@@ -121,11 +131,13 @@ def build(report_name='SPARTMENT System Revision Test Results'):
         if n in [9,56,63]:evidence='Required client evidence not supplied'
         if n in [9,16,18,54]:evidence=('E-B, ' if n!=9 else '')+'E-VERBAL'
         if n==76:evidence='E-PERF'
+        if staging and n in [14,76]:evidence='E-LIVE'
+        if staging and n in [7,10,12,13,19,20,21,28,29,75]:evidence+=', E-LIVE'
         if n in [24,74,75]:evidence='E-UI'
         matched=[name for name in names if any(name.startswith(prefix) for prefix in prefixes)]
         rows.append({**req,'case':f'TC-SYS-R{n:03d}','procedure':procedure,'expected':expected,'actual':actual,
                      'status':'Blocked' if pending else 'Passed','evidence':evidence,'backend_tests':'; '.join(matched),
-                     'remaining':pending or 'Verify the revised version through actual Supabase Auth/API before production release.'})
+                     'remaining':pending or ('Production release still requires scope-appropriate checks not covered by this report.' if staging else 'Verify the revised version through actual Supabase Auth/API before production release.')})
     OUT.mkdir(parents=True,exist_ok=True)
     (OUT/'revision-register.json').write_text(json.dumps(rows,indent=2),encoding='utf-8')
     with (OUT/'revision-register.csv').open('w',newline='',encoding='utf-8-sig') as f:
@@ -148,20 +160,22 @@ def build(report_name='SPARTMENT System Revision Test Results'):
     # Keep the body clear of the repeated institutional header.
     section.top_margin=Inches(.95)
     footer=section.footer.paragraphs[0];footer.alignment=1
-    footer.add_run('SPARTMENT system revision verification  |  Local test evidence  |  Page ')
+    footer.add_run('SPARTMENT system revision verification  |  '+('Local and staging test evidence' if staging else 'Local test evidence')+'  |  Page ')
     field=OxmlElement('w:fldSimple');field.set(qn('w:instr'),'PAGE');footer._p.append(field)
     paragraph(doc,'SYSTEM TEST CASES AND REVISION RESULTS',True,16)
     paragraph(doc,'SPARTMENT: Development of an AI-Driven Apartment Management System with Decision Support for Revenue and Vacancy Management',True,11)
     paragraph(doc,'Researchers: Erick Layug, John Aron M. Caay and Marco A. Labo-Labo')
     paragraph(doc,f'Report prepared: {now:%B %d, %Y, %I:%M %p} (Asia/Manila). Actual execution timestamps remain in the attached machine-readable evidence.')
     version=load_json(EVIDENCE/'source-fingerprint.json')
-    paragraph(doc,f'Code version: {version["commit"][:12]} with uncommitted revisions. Source fingerprint: {version["sourceSha256"][:20]}. Database migrations: 202612090001 and 202612090002.')
-    paragraph(doc,f'This report maps all 55 system-related revision items. Local results: {counts["Passed"]} Passed and {counts["Blocked"]} Blocked. A local pass establishes only the stated tested scope. It does not certify deployment, genuine operational records, or client acceptance.')
+    paragraph(doc,f'Code version: {version["commit"][:12]} with uncommitted revisions. Source fingerprint: {version["sourceSha256"][:20]}. Revision migrations: 202612090001 and 202612090002.'+(' Staging also includes 202612100001, the hosted announcement-update fix.' if staging else ''))
+    paragraph(doc,f'This report maps all 55 system-related revision items. Results within the stated scope: {counts["Passed"]} Passed and {counts["Blocked"]} Blocked. A pass establishes only the described checks; it does not certify genuine operational records or client acceptance.')
     paragraph(doc,f'Checks completed: {len(backend)} backend cases passed; latest browser outcomes across the full run and focused retests: {browser["stats"]["expected"]} passed, {browser["stats"]["skipped"]} skipped, {browser["stats"]["unexpected"]} unresolved; five PostgreSQL concurrency scenarios passed. Frontend lint and build passed. Raw runs preserve earlier failures.',True)
-    paragraph(doc,'Environment: Windows, Node.js, Chrome desktop and Pixel 7 emulation, Vite frontend, PGlite SQL tests, and a separate PostgreSQL 18 cluster on loopback port 55439. Data are synthetic. Browser APIs are mocked. Local PostgreSQL uses synthetic auth.uid/auth.role helpers; actual Supabase Auth and hosted integration were not exercised.')
+    paragraph(doc,'Local environment: Windows, Node.js, Chrome desktop and Pixel 7 emulation, Vite frontend, PGlite SQL tests, and a separate PostgreSQL 18 cluster on loopback port 55439. Data are synthetic. Local browser APIs are mocked; local PostgreSQL uses synthetic auth.uid/auth.role helpers.'+(' Separate live checks used actual Supabase Auth, Render, Vercel and private Storage without API mocking.' if staging else ' Actual Supabase Auth and hosted integration were not exercised.'))
+    if staging:
+        paragraph(doc,'Live staging: https://spartment-revisions-staging.vercel.app with a separate Free Supabase project and $0 Render backend. Twelve desktop/mobile workflow checks passed; two login/layout retests passed; ten unsigned HTTP checks passed; the complete inquiry-confirmation flow passed. This environment contains synthetic records only. Production resources were unchanged.',True)
     paragraph(doc,'Client rules reported verbally through the user: one responsible account for one person or family per room; partial payments leave the balance due; mid-month rent is an agreed amount; utilities are final bill amounts entered manually. The user also reports verbal confirmation of tenant names. The reply yes is understood as landlord review/correction of disputed bills. A collection pause was not specified. Original utility bills, identity records and a signed or recorded landlord interview were not supplied.')
     paragraph(doc,'Changes tested: historical forecast cutoffs/corrections, audited bill adjustment, audited lease renewal, guarded reservations and assignment, billing date boundaries, custom collection ranges/PDF, dated zero-month confirmation, risk due-date boundary, and removal of Collection Health from CSV.')
-    paragraph(doc,'Status meanings: Passed = the described local checks passed. Blocked = a required subcase needs genuine records, a client rule, administrator assessment, or actual device/deployment measurement. Blocked rows can contain successful local subtests. No signature or client assessment has been invented.')
+    paragraph(doc,'Status meanings: Passed = the described checks passed within their stated scope. Blocked = a required subcase needs genuine records, a client rule, administrator assessment, or actual device measurement. Blocked rows can contain successful subtests. No signature or client assessment has been invented.')
     for offset in range(0,len(rows),len(rows)):
         doc.add_page_break();paragraph(doc,'System revision test cases',True,12)
         table=doc.add_table(rows=1,cols=6);table.style='Table Grid';table.autofit=False
@@ -194,6 +208,12 @@ def build(report_name='SPARTMENT System Revision Test Results'):
         ('E-VERBAL','evidence/client-verbal-confirmation.json','User-relayed verbal confirmation and the interpretation of the brief dispute reply. No landlord signature, interview recording or conversation date is asserted.'),
     ]
     for label,path,description in evidence:paragraph(doc,f'{label}: {path}. {description}')
+    if staging:
+        paragraph(doc,'E-LIVE: staging/backend.xml, backend-smoke.json, browser-live-initial.json, browser-live-extended.json, browser-live.json, browser-ui-artifacts/, inquiry-flow.json, online-performance.json, dataset.json and deployment-status.json. These are actual staging requests and retained synthetic evidence. Recovery email-template customization is unavailable on the Free/default-mail-provider combination; no external mail delivery or Gemini generation was tested.')
+        dataset=load_json(online/'dataset.json')['rows'][0]
+        paragraph(doc,'Live synthetic dataset at measurement review: '+', '.join(f'{key}: {value}' for key,value in dataset.items())+'.')
+        for item in timing['measurements']:paragraph(doc,f'Live {item["operation"]}: {item["repetitions"]} repetitions; median {item["medianMs"]:.1f} ms; p95 and maximum {item["maximumMs"]:.0f} ms; {item["failures"]} failures.')
+        paragraph(doc,'Live timing conditions: Windows and Node.js '+timing['conditions']['node']+'; serial HTTPS requests through Vercel, Render and Supabase; no artificial throttling; first sample retained. Times include network/proxy work. Provider cold starts vary. These observations do not establish an SLA or performance on the adviser display.')
     perf=load_json(EVIDENCE/'local-performance.json')
     paragraph(doc,'Local performance conditions: '+perf['conditions'])
     paragraph(doc,'Synthetic dataset: '+', '.join(f'{key}: {value}' for key,value in perf['dataset'].items())+'.')
@@ -202,7 +222,7 @@ def build(report_name='SPARTMENT System Revision Test Results'):
     doc.add_page_break();paragraph(doc,'Remaining client and deployment verification',True,14)
     for row in rows:
         if row['status']=='Blocked':paragraph(doc,f'R{row["revision"]} - {CASES[row["revision"]][4]}')
-    paragraph(doc,'All locally passed items still require an authenticated smoke test after applying the migrations and deploying the revised function, backend and frontend to an isolated Supabase project. No production migration or deployment was performed. Original operational totals, identity authenticity and recommendation usefulness have not been certified by these synthetic tests.')
+    paragraph(doc,('Live authenticated checks covered the operations listed in E-LIVE. Other local subcases retain their stated limits. A hosted tenant-creation failure was reproduced (SQLSTATE 21000: unbounded announcement count UPDATE), corrected with migration 202612100001 and retested successfully through actual Auth/API tenant creation. The incomplete diagnostic account was retained as synthetic test data. ' if staging else 'All locally passed items still require an authenticated smoke test on an isolated deployment. ')+'No production migration or deployment was performed. Original operational totals, identity authenticity and recommendation usefulness have not been certified by these synthetic tests.')
     paragraph(doc,'Forecast interpretation: historical inputs use records created before target-month start and reverse later payment corrections. Actuals use the stated evaluation cutoff and may include later receipts. These are reconstructed comparisons, not forecasts proven to have been issued in the past. Imported records do not prove earlier knowledge. A missing period remains unknown unless a dated zero confirmation establishes coverage at the issue cutoff.')
     paragraph(doc,'Source references: Spartment_Final.pdf, system-related revisions (PDF pages 1-5); Spartment -- Revised Manuscript.pdf, approved objectives/scope and current system descriptions; Test-Cases-System-RESULTS-2026-12-09-updated.pdf, table/report-format reference only. The laundry-system observations and signatures were not reused.')
     signoffs=doc.add_table(rows=1,cols=2)
@@ -219,4 +239,5 @@ if __name__=='__main__':
     import argparse
     parser=argparse.ArgumentParser()
     parser.add_argument('--name',default='SPARTMENT System Revision Test Results')
-    build(parser.parse_args().name)
+    parser.add_argument('--staging',action='store_true')
+    args=parser.parse_args();build(args.name,args.staging)

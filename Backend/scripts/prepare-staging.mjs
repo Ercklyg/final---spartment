@@ -48,7 +48,9 @@ export async function prepareStaging(input) {
   await writeFile(resolve(source,'Frontend/vercel.json'),JSON.stringify(vercel,null,2)+'\n');
   const authFile=resolve(source,'Backend/supabase/config.toml');
   const auth=(await readFile(authFile,'utf8')).replace(/^site_url\s*=.*$/m,`site_url = "${settings.frontendUrl}"`)
-    .replace(/^additional_redirect_urls\s*=.*$/m,`additional_redirect_urls = ["${settings.frontendUrl}/reset-password"]`);
+    .replace(/^additional_redirect_urls\s*=.*$/m,`additional_redirect_urls = ["${settings.frontendUrl}/reset-password"]`)
+    // Free hosted projects using the default provider reject custom mail templates.
+    .replace(/\r?\n\[auth\.email\.template\.recovery\][\s\S]*?(?=\r?\n\[|$)/,'');
   await writeFile(authFile,auth);
   const indexFile=resolve(source,'Frontend/index.html');
   const badge='<aside aria-label="Staging environment" style="position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:99999;pointer-events:none;padding:2px 12px;background:#fef3c7;color:#78350f;font:12px sans-serif;white-space:nowrap">STAGING - SYNTHETIC TEST DATA</aside>';

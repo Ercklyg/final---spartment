@@ -39,6 +39,7 @@ before(async () => {
   await db.exec(`reset role; update public.notifications set is_read=true,acknowledged_at=now(); insert into public.tenant_assignments values('${testTenant}','active');`);
   await db.exec(await readFile(new URL('../supabase/migrations/202611230002_announcement_history.sql', import.meta.url), 'utf8'));
   migrationRows = await notices();
+  await db.exec(await readFile(new URL('../supabase/migrations/202612100001_announcement_history_safe_updates.sql', import.meta.url), 'utf8'));
 });
 beforeEach(async () => {
   await db.exec(`reset role; truncate public.notifications,public.announcements,public.tenant_assignments,public.profiles cascade;
@@ -47,6 +48,24 @@ beforeEach(async () => {
   await as(admin);
 });
 after(async () => { await db?.close(); });
+
+test('history synchronization updates changed recipient counts without rewriting unchanged announcements',async()=>{
+  await post();
+  await db.exec(`reset role;
+    create table public.count_refresh_audit(id uuid);
+    create function public.audit_count_refresh() returns trigger language plpgsql as $$begin insert into public.count_refresh_audit values(new.id); return new; end$$;
+    create trigger count_refresh_audit after update on public.announcements for each row execute function public.audit_count_refresh();`);
+  try {
+    await db.query('select public.sync_announcement_history($1)',[tenant]);
+    assert.equal((await db.query('select count(*)::int total from public.count_refresh_audit')).rows[0].total,0);
+    await db.query("insert into public.tenant_assignments values($1,'active')",[testTenant]);
+    assert.equal((await db.query('select recipient_count from public.announcements where id=$1',[id])).rows[0].recipient_count,2);
+    await db.query('select public.sync_announcement_history($1)',[testTenant]);
+    assert.equal((await db.query('select count(*)::int total from public.count_refresh_audit')).rows[0].total,1);
+  } finally {
+    await db.exec('drop trigger count_refresh_audit on public.announcements; drop function public.audit_count_refresh(); drop table public.count_refresh_audit;');
+  }
+});
 
 test('migration fills active test-account history and preserves existing acknowledgement', () => {
   assert.equal(migrationRows.length, 2);

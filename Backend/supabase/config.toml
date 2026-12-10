@@ -15,7 +15,3 @@ minimum_password_length = 8
 password_requirements = "lower_upper_letters_digits_symbols"
 site_url = "https://spartment-revisions-staging.vercel.app"
 additional_redirect_urls = ["https://spartment-revisions-staging.vercel.app/reset-password"]
-
-[auth.email.template.recovery]
-subject = "Your Spartment password reset request"
-content_path = "./supabase/templates/recovery.html"
