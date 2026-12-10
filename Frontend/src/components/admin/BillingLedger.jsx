@@ -23,7 +23,7 @@ function StatusBadge({ status }) {
 }
 const DialogLoading = ({ label }) => <div role="status" className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/40 p-4"><p className="rounded-xl bg-white px-5 py-4 text-sm font-medium text-slate-700">{label}</p></div>;
 
-export default function BillingLedger({ type, bills, summary, onPayment, onReminder, onCorrection, onRefresh, createForm, month, onMonthChange, page, loading=false, filters, onFiltersChange }) {
+export default function BillingLedger({ type, bills, summary, onPayment, onReminder, onCorrection, onAdjustment, onRefresh, createForm, month, onMonthChange, page, loading=false, filters, onFiltersChange }) {
   const query=filters.search,status=filters.status;
   const setQuery=search=>onFiltersChange({...filters,search,offset:0});
   const setStatus=status=>onFiltersChange({...filters,status,offset:0});
@@ -72,7 +72,7 @@ export default function BillingLedger({ type, bills, summary, onPayment, onRemin
       <p aria-live="polite" className="border-t border-slate-100 px-4 py-3 text-sm text-slate-500 sm:px-5">Showing {shown.length} of {page.total} matching bills ({page.periodTotal} for {month}).</p>
       <PageControls disabled={loading} offset={filters.offset} limit={25} total={page.total} onChange={offset=>onFiltersChange({...filters,offset})}/>
     </section>
-    {selected&&<Suspense fallback={<DialogLoading label="Opening payments..."/>}><BillPaymentsDialog key={selected.id} bill={selected} onClose={()=>setSelected(null)} onCorrection={onCorrection}/></Suspense>}
+    {selected&&<Suspense fallback={<DialogLoading label="Opening payments..."/>}><BillPaymentsDialog key={selected.id} bill={selected} onClose={()=>setSelected(null)} onCorrection={onCorrection} onAdjustment={onAdjustment}/></Suspense>}
     {reminder&&<Suspense fallback={<DialogLoading label="Opening reminder..."/>}><ReminderDialog bill={reminder} onClose={()=>setReminder(null)} onSend={onReminder}/></Suspense>}
     {bulkReminder&&<Suspense fallback={<DialogLoading label="Opening reminder preview..."/>}><BulkReminderDialog key={type+month} month={month} type={type} onClose={()=>setBulkReminder(false)} onSaved={onRefresh}/></Suspense>}
   </>;

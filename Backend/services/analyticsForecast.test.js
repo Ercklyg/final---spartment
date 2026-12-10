@@ -32,7 +32,7 @@ test('analytics overrides legacy database forecast months together with the fore
     { billing_period: '2025-12-01', amount: 900 },
   ];
   const db = {
-    rpc(name) { if(name==='forecast_payments')return this.from(); if(name==='reporting_months')return {data:['2026-01']}; return { data: {
+    rpc(name) { if(name==='forecast_payment_history')return this.from(); if(name==='reporting_months')return {data:['2026-01']}; return { data: {
       snapshot: {}, series: [], forecast: 9999,
       forecastMonths: [{ label: '2026-01', value: 9999 }],
     } }; },
@@ -53,7 +53,7 @@ test('analytics and PDF requests use the latest available month instead of an un
   let reportArgs;
   const db={
     rpc(name,args){
-      if(name==='forecast_payments')return this.from();
+      if(name==='forecast_payment_history')return this.from();
       if(name==='reporting_months')return {data:['2025-07','2025-09']};
       assert.equal(name,'analytics_report');reportArgs=args;return {data:{snapshot:{},series:[]}};
     },

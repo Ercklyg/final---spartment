@@ -68,9 +68,9 @@ test('report loader reads every history page once and caps records at the correc
     const calls = [], offsets = [];
     const source = payments.filter(row => row.billing_period < boundary);
     const db = { rpc(table) {
-      assert.equal(table, 'forecast_payments');
+      assert.equal(table, 'forecast_payment_history');
       const query = {
-        select(columns) { assert.equal(columns, 'id,amount,payment_date,billing_period'); return query; },
+        select(columns) { assert.equal(columns, 'id,amount,payment_date,billing_period,recorded_at,revisions,is_coverage'); return query; },
         lt(column, value) { calls.push([column, value]); return query; },
         lte(column, value) { assert.equal(column, 'payment_date'); assert.equal(value, '2026-06-18'); return query; },
         order() { return query; },
@@ -124,12 +124,12 @@ test('the actual Supabase RPC projects its ordering ID and filters bill periods 
     } },
   });
   const result = await loadForecastReport(client, '2026-11', '2026-11-18');
-  assert.equal(result.forecast, 600);
+  assert.equal(result.forecast, null, 'receipts after issue cannot supply historical source months');
   assert.equal(requests.length, 2);
   for (const url of requests) {
-    assert.equal(url.searchParams.get('select'), 'id,amount,payment_date,billing_period');
+    assert.equal(url.searchParams.get('select'), 'id,amount,payment_date,billing_period,recorded_at,revisions,is_coverage');
     assert.equal(url.searchParams.get('billing_period'), 'lt.2026-11-01');
-    assert.equal(url.searchParams.get('payment_date'), 'lte.2026-11-18');
+    assert.equal(url.searchParams.get('payment_date'), null, 'current dates cannot filter out earlier correction values');
     assert.equal(url.searchParams.get('order'), 'id.asc');
   }
 });

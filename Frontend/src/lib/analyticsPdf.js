@@ -169,6 +169,7 @@ function createPdfPages(data, month, period) {
       ['Completed targets through', monthTitle(validation.throughMonth)],
       ['Months checked', validation.testedMonths],
       ['Average difference (PHP)', validation.smaMae == null ? 'Not available' : fmt(validation.smaMae)],
+      ['Weighted absolute percentage error', validation.smaWape == null ? 'Not available (no positive actual total)' : validation.smaWape + '%'],
     ], [300, 211]);
     if (validation.rows.length) {
       const sorted = [...validation.rows].sort((a, b) => b.month.localeCompare(a.month));
@@ -181,6 +182,11 @@ function createPdfPages(data, month, period) {
         for (const part of wrap(estimateDifference(row), 108)) { text(part, MARGIN + 10, y + 9, 9, '0.09 0.17 0.29', true); y += 13; }
         text('Sources: ' + row.sourceMonths.join(', '), MARGIN + 10, y + 10, 8, '0.38 0.44 0.53');
         y += 30;
+        const inputs = validation.inputSnapshots?.[row.month];
+        if (inputs) {
+          drawTable(['Source bill month', 'Known before target (PHP)'], inputs.sources.map(point => [point.label, fmt(point.value)]), [260, 251]);
+          for (const part of wrap(`Inputs before ${inputs.issuedBefore}, Asia/Manila. Actual collections through ${inputs.actualThrough}.`, 108)) { text(part, MARGIN, y, 8); y += 12; }
+        }
       }
       if (y + 190 > PAGE_H - 45) newPage();
       sectionTitle('Compare forecasting methods', methodComparison(validation));
@@ -228,7 +234,7 @@ function createPdfPages(data, month, period) {
     ["Collected", "Recorded payments grouped by payment date; a payment may settle an older bill."],
     ["Outstanding", "Bill total less recorded payments as of the report cutoff."],
     ["Overdue", "Outstanding balance on bills whose due date is before the report cutoff."],
-    ["Forecast", "Average payments applied to the three completed source bill months, including payments received later; not guaranteed income. Forecast comparisons follow bill months, while the revenue trend follows payment dates."],
+    ["Forecast", "Average payments applied to the three completed source bill months and recorded before the target month started; later corrections are reversed for the inputs. Not guaranteed income. Forecast comparisons follow bill months; revenue trends follow payment dates."],
     ["Inventory", "Current room status and not a historical snapshot for the selected period."],
   ], [130, 381]);
 
@@ -237,7 +243,10 @@ function createPdfPages(data, month, period) {
 }
 
 export function generateAnalyticsPdf(data, month, period) {
-  const pages = createPdfPages(data, month, period);
+  return encodePdf(createPdfPages(data, month, period));
+}
+
+export function encodePdf(pages) {
   const objects = [];
   const pageRefs = pages.map((_, index) => `${3 + index * 2} 0 R`).join(" ");
   objects.push("<< /Type /Catalog /Pages 2 0 R >>");

@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.116.0";
+import { resolveServiceKey } from '../_shared/serviceKey.js';
 
 const reply=(status:number,body:unknown)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
 Deno.serve(async req=>{
@@ -14,7 +15,7 @@ Deno.serve(async req=>{
     const raw=await req.text();if(raw.length>32768)return reply(413,{error:'Request too large'});
     const body=JSON.parse(raw);
     if(typeof body?.key!=='string'||!/^[a-f0-9]{64}$/.test(body.key))return reply(400,{error:'Invalid key'});
-    const serviceKey=JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS')||'{}').spartment_production;
+    const serviceKey=resolveServiceKey(Deno.env);
     if(!serviceKey)return reply(503,{error:'Storage unavailable'});
     const db=createClient(Deno.env.get('SUPABASE_URL')!,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
     const now=new Date().toISOString();

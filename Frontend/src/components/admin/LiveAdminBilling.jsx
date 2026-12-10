@@ -9,6 +9,7 @@ import { ChevronDown, Search } from 'lucide-react';
 const field='mt-1 w-full rounded-lg border border-slate-300 bg-white p-2.5';
 const PaymentCorrectionDialog = lazy(() => import('./PaymentCorrectionDialog.jsx'));
 const RecordPaymentForm = lazy(() => import('./RecordPaymentForm.jsx'));
+const BillAdjustmentDialog = lazy(() => import('./BillAdjustmentDialog.jsx'));
 const DialogLoading = ({ label }) => <div role="status" className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/40 p-4"><p className="rounded-xl bg-white px-5 py-4 text-sm font-medium text-slate-700">{label}</p></div>;
 function LeasePicker({ leases, value, includeAll, disabled, onChange }) {
   const [open, setOpen] = useState(false);
@@ -64,6 +65,7 @@ export default function LiveAdminBilling({ type }) {
   const busy = useRef(false);
   const [payment, setPayment] = useState(null);
   const [correction, setCorrection] = useState(null);
+  const [adjustment, setAdjustment] = useState(null);
   const all = type === 'rent' && form.lease === 'all';
   const availableLeases=useMemo(()=>data?.leases.filter(lease=>!lease.billed)||[],[data]);
 
@@ -125,7 +127,8 @@ export default function LiveAdminBilling({ type }) {
   </form>;
 
   const remind=async bill=>{await sendPaymentReminder(api,bill);reloadWorkspace();};
-  return <>{error && <p role="alert" className="mb-3 text-sm text-rose-700">{error} Showing previously loaded records. <button onClick={reloadAll} className="underline">Retry</button></p>}<BillingLedger type={type} bills={data.bills} summary={data.summary} month={month} onMonthChange={changeMonth} page={data} loading={page.loading||search!==filters.search} filters={filters} onFiltersChange={setFilters} createForm={createForm} onRefresh={reloadAll} onPayment={setPayment} onReminder={remind} onCorrection={setCorrection} />
+  return <>{error && <p role="alert" className="mb-3 text-sm text-rose-700">{error} Showing previously loaded records. <button onClick={reloadAll} className="underline">Retry</button></p>}<BillingLedger type={type} bills={data.bills} summary={data.summary} month={month} onMonthChange={changeMonth} page={data} loading={page.loading||search!==filters.search} filters={filters} onFiltersChange={setFilters} createForm={createForm} onRefresh={reloadAll} onPayment={setPayment} onReminder={remind} onCorrection={setCorrection} onAdjustment={setAdjustment} />
+    {adjustment && <Suspense fallback={<DialogLoading label="Opening bill adjustment..."/>}><BillAdjustmentDialog bill={adjustment} onClose={() => setAdjustment(null)} onSaved={() => { setAdjustment(null); reloadWorkspace(); }} /></Suspense>}
     {correction && <Suspense fallback={<DialogLoading label="Opening payment correction…"/>}><PaymentCorrectionDialog payment={correction} onClose={() => setCorrection(null)} onSaved={() => { setCorrection(null); reloadWorkspace(); }} /></Suspense>}
     {payment && <Suspense fallback={<DialogLoading label="Opening payment form…"/>}><RecordPaymentForm bill={payment} onClose={() => setPayment(null)} onSaved={() => { setPayment(null); reloadWorkspace(); }} /></Suspense>}
   </>;

@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.116.0";
 import { moveInDateError } from "../_shared/tenancyDates.js";
+import { resolveServiceKey } from '../_shared/serviceKey.js';
 
 const headers = {
   "Access-Control-Allow-Origin": "*",
@@ -14,7 +15,7 @@ Deno.serve(async request => {
   if (request.method !== "POST") return reply(405, { error: "Use POST." });
   const token = request.headers.get("Authorization")?.match(/^Bearer (.+)$/i)?.[1];
   if (!token) return reply(401, { error: "Sign in to continue." });
-  const serviceKey = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}").spartment_production;
+  const serviceKey = resolveServiceKey(Deno.env);
   if (!serviceKey) return reply(503, { error: "Account provisioning is temporarily unavailable." });
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -50,7 +51,7 @@ Deno.serve(async request => {
         !/\d/.test(input.password) || !/[^A-Za-z0-9]/.test(input.password)) {
       return reply(400, { error: "Check the required fields, dates and rent. Use an 8–128 character password with uppercase and lowercase letters, a number, and a symbol." });
     }
-    const { data: room, error: roomError } = await admin.from("rooms").select("id").eq("id", account.room).eq("status", "available").maybeSingle();
+    const { data: room, error: roomError } = await admin.from("rooms").select("id").eq("id", account.room).in("status", ["available", "reserved"]).maybeSingle();
     if (roomError) return reply(500, { error: "Unable to check room availability." });
     if (!room) return reply(409, { error: "Room is no longer available. Reload tenants and choose another room." });
     const { data, error } = await admin.auth.admin.createUser({

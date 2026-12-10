@@ -14,6 +14,8 @@ import { analyticsCsv, comparisonTotals } from '../models/adminAnalytics.js';
 import { loadForecastReport } from '../models/collectionForecast.js';
 import { reportingPeriod } from '../models/reportingPeriod.js';
 import { loadAnalyticsReport } from './analyticsReport.js';
+import { setRoomStatus } from './systemRevisions.js';
+import { stagingIdentity } from '../config/staging.js';
 import { changePassword } from '../models/changePassword.js';
 import { signInWithPassword } from '../models/authentication.js';
 import { authFailure } from '../models/authErrors.js';
@@ -30,7 +32,7 @@ const checked=result=>{if(result.error)throw serviceError(400,'Unable to save th
 const DEFAULT_IDLE_TIMEOUT_MINUTES=15;
 export const config=()=>{
   const configured=Number.parseFloat(process.env.IDLE_TIMEOUT_MINUTES);
-  return {idleTimeoutMinutes:Number.isFinite(configured)&&configured>0?configured:DEFAULT_IDLE_TIMEOUT_MINUTES};
+  return {idleTimeoutMinutes:Number.isFinite(configured)&&configured>0?configured:DEFAULT_IDLE_TIMEOUT_MINUTES,...stagingIdentity()};
 };
 export const login=async(req)=>{
   if(typeof req.body?.email!=='string'||!req.body.email.trim()||typeof req.body?.password!=='string'||!req.body.password.length)throw new HttpError(400,'Email and password are required.');
@@ -152,7 +154,7 @@ export const publicRooms=async()=>{const db=createUserClient();return readAll(()
 export const roomCreate=async(req)=>createRoom(req.db,req.body);
 export const roomUpdate=async(req)=>updateRoom(req.db,req.params.id,req.body);
 export const roomDelete=async(req)=>deleteRoom(req.db,req.params.id);
-export const roomStatus=async(req)=>{validate.uuid(req.params.id,'room ID');validate.choice(req.body?.status,['available','occupied','reserved','maintenance'],'room status');return (checked(await req.db.from('rooms').update({status:req.body.status}).eq('id',req.params.id).select(roomColumns).single()));};
+export const roomStatus=setRoomStatus;
 export const tenants=async(req)=>{
   const search=validate.text(req.query.search,'search',160,true).trim().toLowerCase();
   const page=validate.page(req.query);

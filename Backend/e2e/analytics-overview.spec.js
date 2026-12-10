@@ -43,7 +43,7 @@ test('risk details retain building filters and pagination, and forecast details 
  await dialog.getByLabel('Filter tenant payment risk by building').selectOption('Building 2');await expect(dialog.getByRole('table').locator('tbody tr')).toHaveCount(4);
  await page.keyboard.press('Escape');await expect(trigger).toBeFocused();
  await page.getByRole('button',{name:'How this is calculated',exact:true}).click();
- const forecast=page.getByRole('dialog',{name:'Collection forecast details'});await expect(forecast).toContainText('Payments count toward the bill month');await expect(forecast).toContainText("÷ 3 =");
+ const forecast=page.getByRole('dialog',{name:'Collection forecast details'});await expect(forecast).toContainText('Based on payments applied to the previous three completed bill months.');await expect(forecast).toContainText('Only receipts recorded before the target month began are included.');await expect(forecast).toContainText("÷ 3 =");
  await page.keyboard.press('Escape');await fits(page);
 });
 
