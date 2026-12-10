@@ -34,6 +34,9 @@ test('actual login and navigation work without mocked API responses',async({page
   await expect(page.locator('button[aria-label="Dashboard"]:visible')).toBeVisible();
   await page.locator('button[aria-label="Analytics & Reports"]:visible').click();
   await expect(page.getByRole('heading',{name:'Analytics & Reports',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Export PDF',exact:true})).toBeEnabled();
+  const confirmation=page.getByRole('button',{name:'Dismiss confirmation',exact:true});
+  if(await confirmation.isVisible())await confirmation.click();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   await page.screenshot({path:info.outputPath('actual-staging-analytics.png'),fullPage:true});
 });
