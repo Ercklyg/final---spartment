@@ -35,6 +35,37 @@ before(async () => {
 });
 after(async()=>{await db?.close();});
 
+test('R54: synthetic disputed charge correction recalculates partial-payment risk without a collection pause',async()=>{
+  await db.exec('reset role; begin;');
+  try {
+    const person=id(900), correction=id(903), payment=id(904);
+    await db.query('insert into auth.users(id) values($1)',[person]);
+    const testRoom=await scalar("insert into public.rooms(building_id,room_number,floor,size_sqm,monthly_rate) select id,'R54-SYNTHETIC',1,9,3000 from public.buildings limit 1 returning id value");
+    await db.query('select public.finish_tenant_account($1,$2)',[person,{name:'Synthetic dispute scenario',email:'dispute@example.test',phone:'09123456789',room:testRoom,rent:3000,moveIn:'2026-07-01',leaseEnd:'2026-12-31',emergencyName:'Synthetic contact',emergencyPhone:'09987654321',relationship:'Relative'}]);
+    const testLease=await scalar('select id value from public.leases where tenant_id=$1',[person]);
+    await as();
+    const charge=await scalar("select public.create_bill($1,'rent','2026-07-01','2026-07-31',3000,0,0) value",[testLease]);
+    await scalar("select public.create_bill($1,'rent','2026-08-01','2026-08-31',3000,0,0) value",[testLease]);
+    await db.query("select public.record_bill_payment($1,$2,1000,'2026-07-20','Synthetic partial payment')",[charge,payment]);
+    const risk=async()=>{
+      const report=await scalar("select public.analytics_report('2026-09-01','Monthly',true) value");
+      return report.snapshot.collectionHealth.repeatLatePayers.find(row=>row.tenantId===person || row.tenant_id===person || row.name==='Synthetic dispute scenario');
+    };
+    const beforeCorrection=await risk();
+    assert.ok(beforeCorrection,'two partially/unpaid past-due bills retain the risk flag before authorized correction');
+    assert.equal(beforeCorrection.lateBillCount,2);
+    assert.equal(beforeCorrection.overdueBalance,5000);
+    for(let attempt=0;attempt<2;attempt++) await db.query('select public.adjust_bill($1,$2,1000,0,0,$3,$4)',[correction,charge,'Synthetic dispute: owner confirms entered charge should be 1000',{rent_amount:3000,electricity_amount:0,water_amount:0}]);
+    assert.equal(await scalar('select rent_amount::float value from public.bills where id=$1',[charge]),1000);
+    assert.equal(await scalar('select sum(amount)::float value from public.payments where bill_id=$1',[charge]),1000);
+    assert.equal(await scalar('select count(*)::int value from public.bill_adjustments where id=$1',[correction]),1);
+    assert.equal(await risk(),undefined,'corrected charge paid before due date leaves only one late bill, below the two-bill threshold');
+  } finally {
+    await db.exec('reset role; rollback;');
+    await as();
+  }
+});
+
 test('R17: repeated billing creates one charge', async()=>{
   await assert.rejects(db.query("select public.create_bill($1,'rent','2026-07-01','2026-07-31',3000,0,0)",[lease]),/duplicate key/);
   assert.equal(await scalar('select count(*)::int value from public.bills'),1);
