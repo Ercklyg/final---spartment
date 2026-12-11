@@ -83,7 +83,7 @@ function DetailedForecastValidation({ validation }) {
           <ComparisonBar label="Estimated" amount={row.forecast} maximum={maximum}/>
           <ComparisonBar label="Actually collected" amount={row.actual} maximum={maximum} tone="actual"/>
           <p className="forecast-difference">{estimateDifference(row)}</p>
-          <details className="forecast-sources"><summary>Source months</summary><p>{row.sourceMonths.map(periodLabel).join(', ')}</p>{validation.inputSnapshots?.[row.month] && <><p>{validation.inputSnapshots[row.month].sources.map(point => `${periodLabel(point.label)}: ${money(point.value)}`).join('; ')}</p><p>Inputs before {validation.inputSnapshots[row.month].issuedBefore}; actuals through {validation.inputSnapshots[row.month].actualThrough}.</p></>}</details>
+          <details className="forecast-sources"><summary>Source months</summary><p>{row.sourceMonths.map(periodLabel).join(', ')}</p>{validation.inputSnapshots?.[row.month] && <><p>{validation.inputSnapshots[row.month].sources.map(point => `${periodLabel(point.label)}: ${money(point.value)}`).join('; ')}</p><p>Inputs before {validation.inputSnapshots[row.month].issuedBefore}; target-month receipts recorded through {validation.inputSnapshots[row.month].actualThrough}.</p></>}</details>
         </article></li>)}</ol>
         <TablePagination count={rows.length} page={currentPage} pageCount={pageCount} onPageChange={setPage} label="Forecast comparison pages"/>
       </>}
@@ -203,7 +203,7 @@ function CollectionsForecast({ data, month, compact = false }) {
           <p className={"analytics-forecast-number" + (forecast === null ? " analytics-forecast-number--muted" : "")} aria-live="polite">{forecast === null ? "Not enough history" : money(forecast)}</p>
           <p className="analytics-muted">{forecastLabel}</p>
         </div>
-        {!compact && <p className="analytics-footnote">Based on payments applied to the previous three completed bill months. Only receipts recorded before the target month began are included. Later corrections are reversed for those inputs.</p>}
+        {!compact && <p className="analytics-footnote">Based on cash receipts dated in the previous three completed calendar months, regardless of the bill month. Only receipts recorded before the target month began are included. Later corrections are reversed for those inputs.</p>}
         <div className="analytics-forecast-months forecast-exact-months" aria-label="Monthly collections used in the forecast">
           {forecastMonths.map(point => <div className="analytics-forecast-month" key={point.label}>
             <span>{periodLabel(point.label)}</span>
@@ -214,7 +214,7 @@ function CollectionsForecast({ data, month, compact = false }) {
         {compact ? <button type="button" className="analytics-detail-button" onClick={() => setDetailsOpen(true)}>How this is calculated</button> : <> <details className="analytics-disclosure forecast-calculation"><summary>How this is calculated</summary><p className="analytics-footnote">{forecast === null ? 'Each source month needs recorded payments or a confirmed zero known before the target month began. Missing records are not treated as zero.' : '(' + forecastMonths.map(point => money(point.value)).join(' + ') + ') ÷ 3 = ' + money(forecast)}</p></details>
         <p className="analytics-footnote">This estimate may differ from actual collections.</p> </>}
       </section>
-    {detailsOpen && <DashboardDialog title="Collection forecast details" onClose={() => setDetailsOpen(false)}><div className="space-y-4 text-sm leading-6 text-slate-600"><p>Based on payments applied to the previous three completed bill months. Only receipts recorded before the target month began are included. Later corrections are reversed for those inputs.</p><p>{forecast === null ? "Each source month needs recorded payments or a confirmed zero known before the target month began. Missing records are not treated as zero." : "(" + forecastMonths.map(point => money(point.value)).join(" + ") + ") \u00f7 3 = " + money(forecast)}</p><ul>{forecastMonths.map(point => <li key={point.label}>{periodLabel(point.label)}: {money(point.value)}</li>)}</ul><p>This estimate may differ from actual collections.</p></div></DashboardDialog>}
+    {detailsOpen && <DashboardDialog title="Collection forecast details" onClose={() => setDetailsOpen(false)}><div className="space-y-4 text-sm leading-6 text-slate-600"><p>Based on cash receipts dated in the previous three completed calendar months, regardless of the bill month. Only receipts recorded before the target month began are included. Later corrections are reversed for those inputs.</p><p>{forecast === null ? "Each source month needs recorded payments or a confirmed zero known before the target month began. Missing records are not treated as zero." : "(" + forecastMonths.map(point => money(point.value)).join(" + ") + ") \u00f7 3 = " + money(forecast)}</p><ul>{forecastMonths.map(point => <li key={point.label}>{periodLabel(point.label)}: {money(point.value)}</li>)}</ul><p>This estimate may differ from actual collections.</p></div></DashboardDialog>}
   </>;
 }
 

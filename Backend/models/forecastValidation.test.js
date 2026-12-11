@@ -4,7 +4,7 @@ import { forecastValidation, loadForecastReport } from './collectionForecast.js'
 import { generateAnalyticsPdf } from '../../Frontend/src/lib/analyticsPdf.js';
 import { createClient } from '@supabase/supabase-js';
 
-const payments = [100.10, 200.20, 300.30, 400.40, 500.50].map((amount, index) => ({ billing_period: `2026-0${index + 1}-15`, amount }));
+const payments = [100.10, 200.20, 300.30, 400.40, 500.50].map((amount, index) => ({ billing_period: `2026-0${index + 1}-15`, payment_date: `2026-0${index + 1}-15`, amount }));
 
 test('rolling backtests use only the preceding three months and compare the same targets to the previous-month benchmark', () => {
   const result = forecastValidation(payments, '2026-06', '2026-06-18');
@@ -25,12 +25,12 @@ test('selected historical month includes its completed actuals but no later targ
   assert.equal(historical.throughMonth, '2026-04');
   assert.equal(historical.testedMonths, 1);
   assert.equal(historical.smaMae, 200.20);
-  const future = forecastValidation([...payments, { billing_period: '2026-06-01', amount: 99999 }, { billing_period: '2026-07-01', amount: 99999 }], '2026-12', '2026-06-18');
+  const future = forecastValidation([...payments, { billing_period: '2026-06-01', payment_date: '2026-06-01', amount: 99999 }, { billing_period: '2026-07-01', payment_date: '2026-07-01', amount: 99999 }], '2026-12', '2026-06-18');
   assert.deepEqual(future, forecastValidation(payments, '2026-06', '2026-06-18'));
 });
 
 test('missing source or target months are excluded rather than filled with invented zero collections', () => {
-  const result = forecastValidation([...payments.filter(row => !row.billing_period.startsWith('2026-05')), { billing_period: '2026-07-10', amount: 800 }], '2026-08', '2026-08-18');
+  const result = forecastValidation([...payments.filter(row => !row.billing_period.startsWith('2026-05')), { billing_period: '2026-07-10', payment_date: '2026-07-10', amount: 800 }], '2026-08', '2026-08-18');
   assert.equal(result.testedMonths, 1);
   assert.deepEqual(result.skippedMonths, [
     { month: '2026-05', reason: 'missing_actual', missingSources: [] },
@@ -48,7 +48,7 @@ test('empty and short histories show no MAE while recorded zero totals remain di
     assert.equal(result.smaMae, null);
     assert.equal(result.benchmarkMae, null);
   }
-  const zero = forecastValidation([...payments.slice(0, 3), { billing_period: '2026-04-15', amount: 0 }], '2026-05', '2026-05-18');
+  const zero = forecastValidation([...payments.slice(0, 3), { billing_period: '2026-04-15', payment_date: '2026-04-15', amount: 0 }], '2026-05', '2026-05-18');
   assert.equal(zero.testedMonths, 1);
   assert.equal(zero.rows[0].actual, 0);
   assert.equal(zero.smaMae, 200.20);
@@ -56,9 +56,9 @@ test('empty and short histories show no MAE while recorded zero totals remain di
 
 test('calendar windows cross year boundaries and sum individual payments in cents before averaging', () => {
   const result = forecastValidation([
-    { billing_period: '2025-10-01', amount: '0.10' }, { billing_period: '2025-10-20', amount: '0.20' },
-    { billing_period: '2025-11-01', amount: '0.10' }, { billing_period: '2025-12-01', amount: '0.10' },
-    { billing_period: '2026-01-01', amount: '0.30' },
+    { billing_period: '2025-10-01', payment_date: '2025-10-01', amount: '0.10' }, { billing_period: '2025-10-20', payment_date: '2025-10-20', amount: '0.20' },
+    { billing_period: '2025-11-01', payment_date: '2025-11-01', amount: '0.10' }, { billing_period: '2025-12-01', payment_date: '2025-12-01', amount: '0.10' },
+    { billing_period: '2026-01-01', payment_date: '2026-01-01', amount: '0.30' },
   ], '2026-02', '2026-02-18');
   assert.deepEqual(result.rows[0], { month: '2026-01', sourceMonths: ['2025-10', '2025-11', '2025-12'], forecast: 0.17, actual: 0.30, absoluteError: 0.13, benchmark: 0.10, benchmarkAbsoluteError: 0.20 });
 });
@@ -91,7 +91,7 @@ test('history failures do not produce fabricated validation results', async () =
   await assert.rejects(loadForecastReport({ rpc: () => query }, '2026-06', '2026-06-18'), error => error.status === 503);
 });
 
-test('bill-month backtesting includes later payments in the correct target and excludes future receipts', () => {
+test('receipt-month backtesting counts prepayments in the receipt month and excludes later-month receipts', () => {
   const history = [7, 8, 9, 10].map((month, index) => ({
     bills: { billing_period: `2026-${String(month).padStart(2, '0')}-01` },
     payment_date: `2026-${String(month).padStart(2, '0')}-15`, amount: [150, 300, 600, 900][index],
@@ -103,12 +103,12 @@ test('bill-month backtesting includes later payments in the correct target and e
   ], '2026-11', '2026-11-18');
   assert.equal(result.testedMonths, 1);
   assert.equal(result.rows[0].month, '2026-10');
-  assert.equal(result.rows[0].actual, 1000);
+  assert.equal(result.rows[0].actual, 100899);
   assert.equal(result.rows[0].forecast, 350);
-  assert.equal(result.smaMae, 650);
+  assert.equal(result.smaMae, 100549);
 });
 
-test('the actual Supabase RPC projects its ordering ID and filters bill periods and receipt dates independently', async () => {
+test('the actual Supabase RPC projects its ordering ID without excluding other bill periods or corrected receipts', async () => {
   const requests = [];
   const client = createClient('https://example.test', 'test-key', {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -128,15 +128,15 @@ test('the actual Supabase RPC projects its ordering ID and filters bill periods 
   assert.equal(requests.length, 2);
   for (const url of requests) {
     assert.equal(url.searchParams.get('select'), 'id,amount,payment_date,billing_period,recorded_at,revisions,is_coverage');
-    assert.equal(url.searchParams.get('billing_period'), 'lt.2026-11-01');
+    assert.equal(url.searchParams.get('billing_period'), null);
     assert.equal(url.searchParams.get('payment_date'), null, 'current dates cannot filter out earlier correction values');
     assert.equal(url.searchParams.get('order'), 'id.asc');
   }
 });
 
 test('PDF includes all validation rows, MAEs, sources, exclusions and retrospective limitations', () => {
-  const validation = forecastValidation([...payments, { billing_period: '2026-07-01', amount: 800 }], '2026-08', '2026-08-18');
+  const validation = forecastValidation([...payments, { billing_period: '2026-07-01', payment_date: '2026-07-01', amount: 800 }], '2026-08', '2026-08-18');
   const data = { snapshot: {}, series: [], forecastValidation: validation };
   const text = new TextDecoder().decode(generateAnalyticsPdf(data, '2026-08', 'Monthly'));
-  for (const phrase of ['Forecast vs Actual', 'Average difference', 'Months checked', 'Estimated', 'Actually collected', 'below actual collections', '2026-04', '2026-05', '2026-06', 'Missing-payment months', 'currently recorded payments', 'No accuracy', '200.20', '100.10']) assert.ok(text.includes(phrase), phrase);
+  for (const phrase of ['Forecast vs Actual', 'Average difference', 'Months checked', 'Estimated', 'Actually collected', 'below actual collections', '2026-04', '2026-05', '2026-06', 'Missing months', 'payment date', 'No accuracy', '200.20', '100.10']) assert.ok(text.includes(phrase), phrase);
 });

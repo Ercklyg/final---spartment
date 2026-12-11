@@ -27,9 +27,9 @@ test('dashboard mode rejects unsupported views, exports and groupings before rea
 
 test('analytics overrides legacy database forecast months together with the forecast amount', async () => {
   const payments = [
-    { billing_period: '2025-10-01', amount: 300 },
-    { billing_period: '2025-11-01', amount: 600 },
-    { billing_period: '2025-12-01', amount: 900 },
+    { billing_period: '2025-10-01', payment_date: '2025-10-01', amount: 300 },
+    { billing_period: '2025-11-01', payment_date: '2025-11-01', amount: 600 },
+    { billing_period: '2025-12-01', payment_date: '2025-12-01', amount: 900 },
   ];
   const db = {
     rpc(name) { if(name==='forecast_payment_history')return this.from(); if(name==='reporting_months')return {data:['2026-01']}; return { data: {

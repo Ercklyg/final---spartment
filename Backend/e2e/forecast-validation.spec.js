@@ -4,7 +4,7 @@ import { mockAdminApi } from './helpers/mockApi.js';
 import { collectionForecast, forecastValidation } from '../models/collectionForecast.js';
 
 test('analytics shows retrospective SMA validation, matching benchmark, pagination, exclusions and PDF export', async ({ page }, testInfo) => {
-  const history = Array.from({ length: 10 }, (_, index) => ({ billing_period: `2026-${String(index + 1).padStart(2, '0')}-15`, amount: (index + 1) * 1000 }));
+  const history = Array.from({ length: 10 }, (_, index) => ({ billing_period: `2026-${String(index + 1).padStart(2, '0')}-15`, payment_date: `2026-${String(index + 1).padStart(2, '0')}-15`, amount: (index + 1) * 1000 }));
   const analyticsData = { ...collectionForecast(history, '2026-11', '2026-11-18'), forecastValidation: forecastValidation(history, '2026-11', '2026-11-18') };
   await mockAdminApi(page, { startAuthenticated: true, analyticsData });
   const errors = [];
@@ -72,7 +72,7 @@ test('analytics shows retrospective SMA validation, matching benchmark, paginati
   expect(content).toContain('Forecast vs Actual');
   expect(content).toContain('2026-04');
   expect(content).toContain('2026-10');
-  expect(content).toContain('Retrospective');
+  expect(content).toContain('Actuals are grouped by payment date');
   expect(content).toContain('Months checked');
 
   await dashboard.getByRole('button',{name:'View backtesting report'}).click();
@@ -85,7 +85,7 @@ test('analytics shows retrospective SMA validation, matching benchmark, paginati
   await expect(report).toContainText('Aug 26: no actual payment records');
   await expect(report).toContainText('Sep 26: no payment records for Aug 26');
   await report.getByText('Method and limitations', { exact: true }).click();
-  await expect(report.getByText(/Retrospective actual totals use currently recorded payments/)).toBeVisible();
+  await expect(report.getByText(/Actuals are grouped by payment date/)).toBeVisible();
 
   analyticsData.forecastValidation = forecastValidation(history.slice(0, 3), '2026-04', '2026-04-18');
   await report.getByRole('button',{name:'Close backtesting report'}).click();
@@ -104,8 +104,8 @@ test('single-month comparisons explain below, above, exact and zero collections 
   await page.locator('button[aria-label="Analytics & Reports"]:visible').click();
   const report = page.getByRole('region', { name: 'Forecast vs Actual', exact: true });
   for (const [actual, description] of [[900, 'below actual collections'], [300, 'above actual collections'], [600, 'matched actual collections'], [0, 'above actual collections']]) {
-    const rows = ['07', '08', '09'].map(month => ({ billing_period: `2026-${month}-15`, amount: 600 }));
-    rows.push({ billing_period: '2026-10-15', amount: actual });
+    const rows = ['07', '08', '09'].map(month => ({ billing_period: `2026-${month}-15`, payment_date: `2026-${month}-15`, amount: 600 }));
+    rows.push({ billing_period: '2026-10-15', payment_date: '2026-10-15', amount: actual });
     Object.assign(analyticsData, collectionForecast(rows, '2026-11', '2026-11-18'), { forecastValidation: forecastValidation(rows, '2026-11', '2026-11-18') });
     await page.getByRole('button', { name: 'Refresh', exact: true }).click();
     await expect(report).toContainText('Based on 1 completed month.');

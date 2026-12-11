@@ -1,7 +1,8 @@
 import { today } from './billing.js';
 import { readAll } from './readAll.js';
 
-const billMonth = payment => String(payment.bills?.billing_period ?? payment.billing_period ?? '').slice(0, 7);
+const receiptMonth = payment => String(payment.payment_date ?? '').slice(0, 7);
+const basis = 'receipt_month';
 // PostgREST's record-returning RPC must project the column used for ordering.
 const paymentColumns = 'id,amount,payment_date,billing_period,recorded_at,revisions,is_coverage';
 
@@ -31,8 +32,9 @@ export function forecastWindow(month, asOf = today()) {
 export function collectionForecast(payments, month, asOf = today()) {
   const { forecastMonth, labels } = forecastWindow(month, asOf);
   const forecastMonths = labels.map(label => {
-    const rows = payments.filter(payment => billMonth(payment) === label)
-      .map(payment => knownBefore(payment, forecastMonth + '-01')).filter(Boolean);
+    // Rewind first: a later correction may have moved a receipt between months.
+    const rows = payments.map(payment => knownBefore(payment, forecastMonth + '-01'))
+      .filter(payment => payment && receiptMonth(payment) === label);
     const cents = rows.reduce((sum, payment) => sum + Math.round(Number(payment.amount) * 100), 0);
     return { label, value: cents / 100, paymentCount: rows.length };
   });
@@ -40,13 +42,13 @@ export function collectionForecast(payments, month, asOf = today()) {
   const forecast = forecastStatus === 'ready'
     ? Math.round(forecastMonths.reduce((sum, point) => sum + Math.round(point.value * 100), 0) / 3) / 100
     : null;
-  return { forecastMonth, forecastMonths, forecastStatus, forecast };
+  return { forecastMonth, forecastMonths, forecastStatus, forecast, basis };
 }
 
 export async function loadCollectionForecast(client, month, asOf = today()) {
-  const { sourceStart, sourceEnd } = forecastWindow(month, asOf);
+  // A receipt can settle an older bill or prepay a later one. Billing-period or
+  // current receipt-date filters would also lose point-in-time corrections.
   const payments = await readAll(() => client.rpc('forecast_payment_history').select(paymentColumns)
-    .gte('billing_period', sourceStart).lt('billing_period', sourceEnd)
     .order('id'));
   return collectionForecast(payments, month, asOf);
 }
@@ -66,7 +68,7 @@ export function forecastValidation(payments, month, asOf = today()) {
   for (const original of payments) {
     const payment = knownBefore(original, actualBoundary);
     if (!payment) continue;
-    const label = billMonth(payment);
+    const label = receiptMonth(payment);
     if (!/^\d{4}-\d{2}$/.test(label) || label > throughMonth) continue;
     const value = totals.get(label) || { cents: 0, count: 0 };
     value.cents += Math.round(Number(payment.amount) * 100);
@@ -87,7 +89,9 @@ export function forecastValidation(payments, month, asOf = today()) {
     const forecastCents = Math.round(source.forecast * 100);
     const actualCents = totals.get(target).cents;
     const benchmarkCents = Math.round(source.forecastMonths[2].value * 100);
-    inputSnapshots[target] = { issuedBefore: target + '-01', actualThrough: asOf, sources: source.forecastMonths };
+    inputSnapshots[target] = { issuedBefore: target + '-01', actualThrough: asOf,
+      receiptStart: target + '-01', receiptEndExclusive: shiftMonth(target, 1) + '-01',
+      basis, sources: source.forecastMonths };
     const absoluteError = Math.abs(forecastCents - actualCents);
     const benchmarkAbsoluteError = Math.abs(benchmarkCents - actualCents);
     smaErrorCents += absoluteError;
@@ -95,7 +99,7 @@ export function forecastValidation(payments, month, asOf = today()) {
     rows.push({ month: target, sourceMonths, forecast: forecastCents / 100, actual: actualCents / 100,
       absoluteError: absoluteError / 100, benchmark: benchmarkCents / 100, benchmarkAbsoluteError: benchmarkAbsoluteError / 100 });
   }
-  return { historyStart, throughMonth, testedMonths: rows.length, skippedMonths, rows, inputSnapshots,
+  return { historyStart, throughMonth, basis, snapshotAsOf: asOf, testedMonths: rows.length, skippedMonths, rows, inputSnapshots,
     smaWape: rows.reduce((sum, row) => sum + row.actual, 0) > 0
       ? Math.round(rows.reduce((sum, row) => sum + row.absoluteError, 0) / rows.reduce((sum, row) => sum + row.actual, 0) * 10000) / 100 : null,
     smaMae: rows.length ? Math.round(smaErrorCents / rows.length) / 100 : null,
@@ -103,13 +107,10 @@ export function forecastValidation(payments, month, asOf = today()) {
 }
 
 export async function loadForecastReport(client, month, asOf = today()) {
-  const target = forecastWindow(month, asOf).forecastMonth;
-  const end = (target < asOf.slice(0, 7) ? shiftMonth(target, 1) : target) + '-01';
   // One paginated history read serves both the current SMA and all eligible
   // backtests. The selected historical month is the latest permitted target.
   // Do not filter on the current payment_date: a later correction may have
   // changed it, while its previous value still belongs in an earlier snapshot.
-  const payments = await readAll(() => client.rpc('forecast_payment_history').select(paymentColumns)
-    .lt('billing_period', end).order('id'));
+  const payments = await readAll(() => client.rpc('forecast_payment_history').select(paymentColumns).order('id'));
   return { ...collectionForecast(payments, month, asOf), forecastValidation: forecastValidation(payments, month, asOf) };
 }
